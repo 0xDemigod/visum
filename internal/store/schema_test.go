@@ -11,10 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/human-in-command/visum/internal/core"
 )
 
 // SHA-256 of the schema Visum 0.3.2 shipped: BaseSQL must stay that text, byte for byte.
@@ -345,6 +348,36 @@ func TestMigrateNewDatabase(t *testing.T) {
 	if got := queryInt(t, db, "SELECT count(*) FROM reglage WHERE maj_le = '2026-12-14T09:00:00Z'"); got != 4 {
 		t.Errorf("settings seeded at the clock of the migration: got %d, want 4", got)
 	}
+}
+
+func TestEveryTableHasARuleForTheTrialCopy(t *testing.T) {
+	db := openMemoryDB(t)
+	migrateForTest(t, db)
+	tables := names(t, db, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+	if unknown := core.UnclassifiedTrialTables(tables); len(unknown) > 0 {
+		t.Errorf("tables without a rule for the trial copy, add it in core: %v", unknown)
+	}
+	for _, action := range []core.TrialTableAction{core.TrialTableKept, core.TrialTableEmptied, core.TrialTableScrubbed} {
+		for _, table := range core.TrialTables(action) {
+			if !slices.Contains(tables, table) {
+				t.Errorf("%s has a rule for the trial copy and does not exist", table)
+			}
+		}
+	}
+	mustExec(t, db, "INSERT INTO reveil (id, le, agent, motif, detail, notify_detail) VALUES "+
+		"(1, 'x', 'a', 'point', 'raw error', 'raw output'), (2, 'x', 'a', 'sante', 'ombre', NULL)")
+	mustExec(t, db, "INSERT INTO historique (table_nom, ligne_id, champ, apres, le) VALUES "+
+		"('reveil', 1, 'avertissement', 'raw error', 'x'), ('reveil', 1, 'point', '8h', 'x')")
+	if _, err := scrubTrialCopy(context.Background(), db, "2026-12-14T09:00:00Z"); err != nil {
+		t.Fatalf("scrub a migrated database: %v", err)
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM reglage WHERE cle='demo' AND valeur='1'"); got != 1 {
+		t.Errorf("the trial mark: got %d rows, want 1", got)
+	}
+	assertNames(t, "wake-up texts left", names(t, db, "SELECT COALESCE(detail,'')||'|'||COALESCE(notify_detail,'') "+
+		"FROM reveil ORDER BY 1"), []string{"|", "ombre|"})
+	assertNames(t, "wake-up history left", names(t, db, "SELECT champ FROM historique WHERE table_nom='reveil'"),
+		[]string{"point"})
 }
 
 func TestMigratePopulated032Database(t *testing.T) {

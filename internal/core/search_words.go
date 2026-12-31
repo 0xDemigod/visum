@@ -215,6 +215,9 @@ func LexicalQuery(words []string) string {
 
 // The total is the number of messages.
 func WordWeights(counts map[string]int64, total int64) map[string]float64 {
+	if total == 0 {
+		total = 1
+	}
 	out := make(map[string]float64, len(counts))
 	for word, n := range counts {
 		out[word] = math.Log(1 + float64(total)/float64(1+n))

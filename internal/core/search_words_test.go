@@ -36,6 +36,18 @@ func TestUsefulWords(t *testing.T) {
 	}
 }
 
+func TestWordWeightsWithoutMessages(t *testing.T) {
+	counts := map[string]int64{"planning": 0, "budget": 0}
+	weights := WordWeights(counts, 0)
+	oneMessage := WordWeights(counts, 1)
+	for word := range counts {
+		want := oneMessage[word]
+		if got := weights[word]; got <= 0 || got != want {
+			t.Errorf("weight of %q: got %v want %v", word, got, want)
+		}
+	}
+}
+
 func TestWeightedWordsPart(t *testing.T) {
 	weights := WordWeights(map[string]int64{"atelier": 400, "quebec": 3, "venir": 900}, 7000)
 	words := NewWeightedWords(weights, false)

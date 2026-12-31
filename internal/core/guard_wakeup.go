@@ -5,6 +5,7 @@ package core
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -334,10 +335,55 @@ var wakeupLabelKeys = map[string]string{
 	WakeupTopicToScope: "msg.regles.wakeup_topic_to_frame",
 }
 
+func wakeupCounts(label string, messages, channels int64, tr *Translator) string {
+	return tr.T("msg.regles.wakeup_detail", IntParam("n", messages),
+		StringParam("libelle", label), IntParam("canaux", channels)) //nolint:misspell // catalogue parameters shared with Python
+}
+
+func wakeupCountPattern(key, label string, tr *Translator) string {
+	template := tr.T(key, StringParam("n", "\x00"),
+		StringParam("libelle", label), StringParam("canaux", "\x00"))
+	return strings.ReplaceAll(regexp.QuoteMeta(template), "\x00", "[0-9]+")
+}
+
+func hasOtherWakeupCount(rest, reason string, tr *Translator) bool {
+	if !strings.Contains(rest, " ; ") {
+		return false
+	}
+	patterns := []string{wakeupCountPattern("msg.regles.wakeup_echange", "", tr)} //nolint:misspell // catalogue key shared with Python
+	for _, other := range wakeupPriority {
+		if other != reason {
+			patterns = append(patterns, wakeupCountPattern("msg.regles.wakeup_detail", tr.T(wakeupLabelKeys[other]), tr))
+		}
+	}
+	return regexp.MustCompile(" ; (?:" + strings.Join(patterns, "|") + ")").MatchString(rest)
+}
+
+func RefreshWakeupDetail(previous, reason, joining string, messages, channels int64, tr *Translator) string {
+	total := tr.T("msg.regles.wakeup_all_messages")
+	for _, label := range []string{total, tr.T(wakeupLabelKeys[reason])} {
+		if label == "" {
+			continue
+		}
+		prefix := regexp.MustCompile("^" + wakeupCountPattern("msg.regles.wakeup_detail", label, tr))
+		if old := prefix.FindString(previous); old != "" {
+			rest := previous[len(old):]
+			if reason != joining || hasOtherWakeupCount(rest, reason, tr) {
+				label = total
+			}
+			return wakeupCounts(label, messages, channels, tr) + rest
+		}
+	}
+	counts := wakeupCounts(total, messages, channels, tr)
+	if previous == "" {
+		return counts
+	}
+	return counts + " ; " + previous
+}
+
 // The detail carries counts only, never message content.
 func wakeupDetail(reason string, bucket *reasonBucket, tr *Translator) string {
-	detail := tr.T("msg.regles.wakeup_detail", IntParam("n", int64(len(bucket.ids))),
-		StringParam("libelle", tr.T(wakeupLabelKeys[reason])), IntParam("canaux", int64(len(bucket.channels)))) //nolint:misspell // catalogue parameters shared with Python
+	detail := wakeupCounts(tr.T(wakeupLabelKeys[reason]), int64(len(bucket.ids)), int64(len(bucket.channels)), tr)
 	if reason == WakeupAutoChannel && len(bucket.topics) > 0 {
 		topics := []int64{}
 		for topic := range bucket.topics {

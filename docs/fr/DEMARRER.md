@@ -38,7 +38,7 @@ visum --db visum-demo/demo.db brief --today
 # Où on en est avec Brightwater ?
 visum --db visum-demo/demo.db brief --about Brightwater
 
-# Prépare ma réunion. La date indique aussi le jour de la semaine en heure locale.
+# Prépare ma réunion
 visum --db visum-demo/demo.db brief --meeting 1
 
 # Un agent tente d'envoyer sans votre accord : refusé (sortie 3), rien n'est parti
@@ -95,7 +95,7 @@ Et voici ce que lit votre agent pour « Qu'est-ce qu'il me reste ? » (raccourci
 
 ```text
 ── To settle today
-   ! invitation without an answer: Brightwater dashboard review, 12/12 09:30 (meeting 1)
+   ! invitation without an answer: Brightwater dashboard review, Saturday 12/12 09:30 (meeting 1)
 ── Open points
    Daniel Okafor · to_validate
      #42 Daniel Okafor, 11/12 06:30 : Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? Our board meets on Monday.

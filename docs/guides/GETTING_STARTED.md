@@ -32,7 +32,7 @@ visum --db visum-demo/demo.db brief --today
 # Where are we with Brightwater?
 visum --db visum-demo/demo.db brief --about Brightwater
 
-# Get me ready for the meeting. The date includes the local weekday.
+# Get me ready for the meeting
 visum --db visum-demo/demo.db brief --meeting 1
 
 # An agent tries to send without your OK: refused (exit 3), nothing sent
@@ -89,7 +89,7 @@ And this is what your agent reads for "What do I have left?" (shortened; dates f
 
 ```text
 ── To settle today
-   ! invitation without an answer: Brightwater dashboard review, 12/12 09:30 (meeting 1)
+   ! invitation without an answer: Brightwater dashboard review, Saturday 12/12 09:30 (meeting 1)
 ── Open points
    Daniel Okafor · to_validate
      #42 Daniel Okafor, 11/12 06:30 : Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? Our board meets on Monday.

@@ -32,7 +32,7 @@ visum --db visum-demo/demo.db brief --today
 # Where are we with Brightwater?
 visum --db visum-demo/demo.db brief --about Brightwater
 
-# Get me ready for the meeting
+# Get me ready for the meeting. The date includes the local weekday.
 visum --db visum-demo/demo.db brief --meeting 1
 
 # An agent tries to send without your OK: refused (exit 3), nothing sent

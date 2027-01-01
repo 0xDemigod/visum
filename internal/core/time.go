@@ -164,6 +164,23 @@ func InWindow(t time.Time, loc *time.Location, startHour, endHour int, weekdaysO
 	return startHour <= local.Hour() && local.Hour() < endHour
 }
 
+func BriefDateLine(local string, tr *Translator) string {
+	if len(local) < 16 {
+		return "-"
+	}
+	short := local[8:10] + "/" + local[5:7] + " " + local[11:16]
+	at, err := time.Parse("2006-01-02", local[:10])
+	if err != nil {
+		return short
+	}
+	names := strings.Fields(tr.T("msg.services_vues.days")) //nolint:misspell // internal message key
+	index := pythonWeekday(at.Weekday())
+	if index >= len(names) {
+		return short
+	}
+	return tr.T("msg.services_vues.date", StringParam("jour", names[index]), StringParam("le", short)) //nolint:misspell // internal message key and param names
+}
+
 func pythonWeekday(day time.Weekday) int {
 	return (int(day) + 6) % 7
 }

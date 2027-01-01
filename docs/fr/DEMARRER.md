@@ -38,7 +38,7 @@ visum --db visum-demo/demo.db brief --today
 # Où on en est avec Brightwater ?
 visum --db visum-demo/demo.db brief --about Brightwater
 
-# Prépare ma réunion
+# Prépare ma réunion. La date indique aussi le jour de la semaine en heure locale.
 visum --db visum-demo/demo.db brief --meeting 1
 
 # Un agent tente d'envoyer sans votre accord : refusé (sortie 3), rien n'est parti

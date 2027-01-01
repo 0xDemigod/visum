@@ -400,7 +400,7 @@ func (r *preflightOpenRun) resolveAgendaAndCheckNative(ctx context.Context) (int
 	if done {
 		return code, true
 	}
-	outcome, err := executeAgendaOpen(ctx, r.native, plan)
+	outcome, err := executeAgendaOpen(ctx, r.native, r.v, plan)
 	if err != nil {
 		return r.fail(err), true
 	}
@@ -477,6 +477,7 @@ func (r *preflightOpenRun) validateDeclarationAndRecipients(ctx context.Context)
 		Channel: r.channelRef, Recipients: declRecipients,
 		Topic: rawTopic, TopicKnown: topic != nil,
 		Commitment: r.v.choice("engagement"), Action: declAction, MessageID: msgIDPtr,
+		InvitesNobody: r.agendaPrep != nil && r.agendaPrep.Operation == core.CalendarCreate,
 	}, tr)
 	if len(declErrs) > 0 {
 		reason := tr.T("msg.services_preflight.incomplete_declaration",

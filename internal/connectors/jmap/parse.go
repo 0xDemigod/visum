@@ -3,7 +3,6 @@ package jmap
 
 import (
 	"cmp"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -298,25 +297,6 @@ func normalizeTimestamp(raw string) string {
 	return ""
 }
 
-var (
-	reScriptBlock = regexp.MustCompile(`(?is)<script[^>]*>.*?</script>`)
-	reStyleBlock  = regexp.MustCompile(`(?is)<style[^>]*>.*?</style>`)
-	reBRTag       = regexp.MustCompile(`(?i)<br\s*/?>`)
-	reBlockEndTag = regexp.MustCompile(`(?i)</(p|div|li|tr|h[1-6]|blockquote)>`)
-	reAnyTag      = regexp.MustCompile(`<[^>]+>`)
-	reBlankRuns   = regexp.MustCompile(`\n{3,}`)
-)
-
 func htmlToText(source string) string {
-	s := reScriptBlock.ReplaceAllString(source, "")
-	s = reStyleBlock.ReplaceAllString(s, "")
-	s = reBRTag.ReplaceAllString(s, "\n")
-	s = reBlockEndTag.ReplaceAllString(s, "\n")
-	s = reAnyTag.ReplaceAllString(s, "")
-	s = core.UnescapeHTML(s)
-	lines := strings.Split(s, "\n")
-	for i, line := range lines {
-		lines[i] = strings.TrimRight(line, " \t\r")
-	}
-	return strings.TrimSpace(reBlankRuns.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
+	return wire.HTMLToText(source)
 }

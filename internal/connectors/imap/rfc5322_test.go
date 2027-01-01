@@ -65,7 +65,7 @@ func TestParseMessageHTMLAltICalAndThread(t *testing.T) {
 	if msg.FromOwner {
 		t.Error("expected FromOwner=false")
 	}
-	if !strings.Contains(msg.Body, "Bonjour  Logo !") || strings.Contains(msg.Body, "bad()") {
+	if !strings.Contains(msg.Body, "Bonjour Logo !") || strings.Contains(msg.Body, "bad()") {
 		t.Errorf("body = %q", msg.Body)
 	}
 	if msg.ICalUID != "event-uid-123" || msg.MeetingType != "request" {

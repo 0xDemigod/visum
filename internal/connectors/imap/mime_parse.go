@@ -10,7 +10,6 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/mail"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -28,16 +27,6 @@ var publicDomains = map[string]bool{
 	"laposte.net": true, "gmx.com": true, "gmx.fr": true,
 }
 
-var (
-	reScriptBlock = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
-	reStyleBlock  = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
-	reBRTag       = regexp.MustCompile(`(?i)<br\s*/?>`)
-	reBlockEndTag = regexp.MustCompile(`(?i)</(?:p|div|li|tr|h[1-6])>`)
-	reImgAlt      = regexp.MustCompile(`(?is)<img\b[^>]*?\balt\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>`)
-	reAnyTag      = regexp.MustCompile(`<[^>]+>`)
-	reBlankRuns   = regexp.MustCompile(`\n{3,}`)
-)
-
 func InternalDomain(address string) string {
 	addr := strings.TrimSpace(strings.ToLower(address))
 	at := strings.IndexByte(addr, '@')
@@ -52,26 +41,7 @@ func InternalDomain(address string) string {
 }
 
 func HTMLToText(source string) string {
-	s := reScriptBlock.ReplaceAllString(source, "")
-	s = reStyleBlock.ReplaceAllString(s, "")
-	s = reBRTag.ReplaceAllString(s, "\n")
-	s = reBlockEndTag.ReplaceAllString(s, "\n")
-	s = reImgAlt.ReplaceAllStringFunc(s, func(match string) string {
-		sub := reImgAlt.FindStringSubmatch(match)
-		alt := sub[1]
-		if alt == "" {
-			alt = sub[2]
-		}
-		return " " + strings.TrimSpace(alt) + " "
-	})
-	s = reAnyTag.ReplaceAllString(s, "")
-	s = core.UnescapeHTML(s)
-	lines := strings.Split(s, "\n")
-	for i, line := range lines {
-		lines[i] = strings.TrimRight(line, " \t\r")
-	}
-	joined := strings.Join(lines, "\n")
-	return strings.TrimSpace(reBlankRuns.ReplaceAllString(joined, "\n\n"))
+	return wire.HTMLToText(source)
 }
 
 func NormalizeSubject(subject string) string {

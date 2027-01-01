@@ -70,7 +70,7 @@ func TestAlertNamesAgreeWithNamesJSON(t *testing.T) {
 
 func TestPreflightContextIsAnsweredPublic(t *testing.T) {
 	raw := json.RawMessage(`{"mode":"x","alertes":[{"code":"sujet_ne_pas_traiter","gravite":"bloquant","texte":"t"}]}`)
-	value, ok := PreflightContextValue(raw)
+	value, ok := PreflightContextValue(raw, "", nil)
 	if !ok {
 		t.Fatal("the stored context does not decode")
 	}

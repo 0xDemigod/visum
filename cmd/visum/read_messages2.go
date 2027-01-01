@@ -407,12 +407,13 @@ func recentLogValue(lines []store.ContextLogLine) core.Value {
 }
 
 // A conversation never messaged keeps a null `dernier`.
-func channelLineValue(line store.ChannelLine) core.Value {
+func channelLineValue(line store.ChannelLine, tr *core.Translator) core.Value {
+	title := core.DisplayChannelTitle(line.ExternalRef, line.Title, tr)
 	obj := core.NewOrderedObject(
 		fld("id", core.IntValue(line.ID)),
 		fld("systeme", core.StringValue(line.System)), //nolint:misspell // internal key, translated at the boundary
 		fld("type", core.StringValue(line.Type)),
-		fld("titre", nullableTextValue(line.Title)),            //nolint:misspell // internal key, translated at the boundary
+		fld("titre", nullableTextValue(title)),                 //nolint:misspell // internal key, translated at the boundary
 		fld("ref_externe", core.StringValue(line.ExternalRef)), //nolint:misspell // internal key, translated at the boundary
 		fld("messages", core.IntValue(line.Messages)),
 	)

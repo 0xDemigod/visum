@@ -9,6 +9,14 @@ import (
 
 const NewMailChannelTitle = "Nouveaux mails (assistant)" //nolint:misspell // stored channel title shared with Python
 
+func DisplayChannelTitle(ref string, title *string, tr *Translator) *string {
+	if ref != NewMailChannelRef {
+		return title
+	}
+	localized := tr.T("msg.services_mail.new_mail_channel_title")
+	return &localized
+}
+
 type MailRecipientDetail struct {
 	Address  string
 	PersonID *int64

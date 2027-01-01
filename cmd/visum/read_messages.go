@@ -331,7 +331,7 @@ func channelListVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	}
 	values := make([]core.Value, len(result.Channels))
 	for i, line := range result.Channels {
-		values[i] = channelLineValue(line)
+		values[i] = channelLineValue(line, native.rt.tr)
 	}
 	data := objectOf(
 		fld("canaux", core.ListValue(values)), //nolint:misspell // internal key, translated at the boundary

@@ -491,7 +491,8 @@ func (r *preflightOpenRun) buildOutputValue(pid int64, expiresAt string, recipNa
 	outputMode, casesVal, alertsVal core.Value) core.Value {
 	tr := r.native.rt.tr
 	ref := core.FormatPreflightReference(pid)
-	chanLabel := fmt.Sprintf("%s (#%d, %s)", cmp.Or(r.channel.Title, r.channel.Ref), r.channel.ID, tr.Value(r.channel.Type))
+	title := textValue(core.DisplayChannelTitle(r.channel.Ref, &r.channel.Title, tr))
+	chanLabel := fmt.Sprintf("%s (#%d, %s)", cmp.Or(title, r.channel.Ref), r.channel.ID, tr.Value(r.channel.Type))
 	var fields []core.Field
 	if r.agendaPrep == nil {
 		markPhrase := core.MarkSentence(in.modeRes.Mode.Mark, in.modeRes.Mode.MarkedText, r.mailPrep != nil || r.channel.Type == core.ChannelMail, tr)

@@ -139,6 +139,7 @@ func FTSQuery(text string) (string, error) {
 }
 
 func wordRuns(text string) []string {
+	text = foldKatakana(text)
 	out := []string{}
 	var current []rune
 	inCJK := false
@@ -200,7 +201,7 @@ func MessageSearchExcerpt(body, query string) string {
 		return ""
 	}
 	runes := []rune(masked)
-	start, end, ok := findExcerptTerm(runes, wordRuns(query))
+	start, end, ok := findExcerptTerm(masked, wordRuns(query))
 	if !ok {
 		return PreviewText(masked, 120)
 	}
@@ -223,12 +224,13 @@ func MessageSearchExcerpt(body, query string) string {
 	return out.String()
 }
 
-func findExcerptTerm(bodyRunes []rune, terms []string) (int, int, bool) {
+func findExcerptTerm(body string, terms []string) (int, int, bool) {
 	if len(terms) == 0 {
 		return 0, 0, false
 	}
-	lowerBody := make([]rune, len(bodyRunes))
-	for i, r := range bodyRunes {
+	folded, offsets := foldKatakanaOffsets(body, true)
+	lowerBody := []rune(folded)
+	for i, r := range lowerBody {
 		lowerBody[i] = unicode.ToLower(r)
 	}
 	bestStart, bestEnd := -1, -1
@@ -248,6 +250,9 @@ func findExcerptTerm(bodyRunes []rune, terms []string) (int, int, bool) {
 	}
 	if bestStart < 0 {
 		return 0, 0, false
+	}
+	if offsets != nil {
+		return offsets[bestStart], offsets[bestEnd], true
 	}
 	return bestStart, bestEnd, true
 }

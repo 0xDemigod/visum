@@ -772,3 +772,37 @@ func TestMigration73TriggersQueueHalfWidthKatakanaAndIterationMark(t *testing.T)
 		}
 	}
 }
+
+func TestMigration76RebuildsKatakanaFTS(t *testing.T) {
+	db := databaseAt(t, 75)
+	mustExec(t, db, "INSERT INTO canal (systeme, type, ref_externe, titre) VALUES ('lark','chat_1a1','ch-76','Canal 76')")
+	cid := queryInt(t, db, "SELECT MAX(id) FROM canal")
+	const full = "プロジェクト"
+	const half = "ﾌﾟﾛｼﾞｪｸﾄ"
+	for _, original := range []string{full, half} {
+		mustExec(t, db, "INSERT INTO message (canal_id, ref_message, recu_le, objet, corps_texte, statut) VALUES (?, ?, '2026-12-28T12:00:00Z', 'Plain', ?, 'nouveau')",
+			cid, original, original)
+	}
+	halfID := queryInt(t, db, "SELECT id FROM message WHERE ref_message=?", half)
+	fullID := queryInt(t, db, "SELECT id FROM message WHERE ref_message=?", full)
+	mustExec(t, db, "INSERT INTO message_cjk_fts (rowid, objet, corps_texte) VALUES (?, 'Plain', 'ﾌ ﾟ ﾛ ｼ ﾞ ｪ ｸ ﾄ'), (?, 'Plain', 'プ ロ ジ ェ ク ト')", halfID, fullID)
+	mustExec(t, db, "DELETE FROM message_cjk_dirty")
+
+	migrateForTest(t, db)
+	assertShape(t, db)
+	for _, text := range []string{full, half} {
+		query, err := core.FTSQuery(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_fts WHERE message_cjk_fts MATCH ?", query); got != 2 {
+			t.Errorf("CJK matches for %q after migration: got %d, want 2", text, got)
+		}
+	}
+	if got := names(t, db, "SELECT corps_texte FROM message WHERE canal_id=? ORDER BY id", cid); !slices.Equal(got, []string{full, half}) {
+		t.Errorf("stored message bodies changed: got %q", got)
+	}
+	if got := queryInt(t, db, "SELECT count(*) FROM message_cjk_dirty"); got != 0 {
+		t.Errorf("dirty rows after backfill: got %d, want 0", got)
+	}
+}

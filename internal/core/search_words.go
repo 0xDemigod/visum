@@ -10,8 +10,8 @@ import (
 
 const (
 	MaxUsefulWords  = 24
-	searchWordStart = `(?:^|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}\x{30fc}\x{ff70}\x{ff9e}\x{ff9f}])`
-	searchWordEnd   = `(?:$|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}\x{30fc}\x{ff70}\x{ff9e}\x{ff9f}])`
+	searchWordStart = `(?:^|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}\x{30fc}\x{3099}\x{309a}\x{ff70}\x{ff9e}\x{ff9f}])`
+	searchWordEnd   = `(?:$|[^\p{L}\p{N}\p{Mn}\p{Mc}_]|[\p{Han}\p{Hiragana}\p{Katakana}\x{30fc}\x{3099}\x{309a}\x{ff70}\x{ff9e}\x{ff9f}])`
 )
 
 var searchStopWordsText = "avec dans pour dont plus sont cette cela nous vous elle leur mais que qui quoi les des une est pas sur par aux ces ses mes nos son ont ete etait avait avoir etre fait faire moi toi lui eux tout tous toute toutes alors donc ils elles on je tu il le la un de du et ou en au se sa ma ta ne si ce comment quand quel quelle quels quelles the and for that this with from have will your about what when where who which was were are is it of to in on at by an as be do does did has had not" //nolint:misspell // function words in both languages, shared with Python
@@ -29,7 +29,7 @@ func isCJKChar(r rune) bool {
 		return false
 	}
 	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) ||
-		r == '\u30fc' || r == '\uff70' || r == '\uff9e' || r == '\uff9f'
+		r == '\u30fc' || r == '\uff70' || r == '\uff9e' || r == '\uff9f' || r == '\u3099' || r == '\u309a'
 }
 
 func ContainsCJK(text string) bool {
@@ -42,6 +42,7 @@ func ContainsCJK(text string) bool {
 }
 
 func SegmentCJKForFTS(text string) string {
+	text = foldKatakana(text)
 	if !ContainsCJK(text) {
 		return text
 	}
@@ -159,6 +160,7 @@ func usefulWordsWithMax(text string, maximum int) []string {
 	if maximum <= 0 {
 		return []string{}
 	}
+	text = foldKatakana(text)
 	out := []string{}
 	wholeUpper := isAllUpperSearch(text) && !ContainsCJK(text)
 	for _, token := range searchWordTokens(text) {
@@ -248,12 +250,10 @@ func NewWeightedWords(weights map[string]float64, wholeWords bool) *WeightedWord
 func NewWeightedWordsOrdered(order []string, weights map[string]float64, wholeWords bool) *WeightedWords {
 	out := &WeightedWords{}
 	seen := make(map[string]bool, len(order))
-	for _, word := range order {
-		if seen[word] {
-			continue
-		}
-		weight, ok := weights[word]
-		if !ok {
+	for _, term := range order {
+		weight, ok := weights[term]
+		word := foldKatakana(term)
+		if !ok || seen[word] {
 			continue
 		}
 		seen[word] = true
@@ -283,7 +283,7 @@ func (w *WeightedWords) Part(text string) float64 {
 	if w == nil || w.total == 0 {
 		return 0
 	}
-	folded := WithoutAccent(text)
+	folded := WithoutAccent(foldKatakana(text))
 	var sum float64
 	for _, entry := range w.entries {
 		if strings.Contains(folded, entry.word) && (entry.pattern == nil || entry.pattern.MatchString(folded)) {

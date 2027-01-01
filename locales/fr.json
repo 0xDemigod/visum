@@ -1732,6 +1732,7 @@
   "msg.services_etat.not_found_in_graph": "message introuvable chez le fournisseur (supprimé ou hors fenêtre)",
   "msg.services_etat.nothing_to_qualify": "rien à qualifier : donner --status, --topic, --case et/ou --retry",
   "msg.services_etat.no_text_stored": "Aucun texte enregistré pour ce message ; `--fresh` le relit à la source.",
+  "msg.message_show.fresh_differs": "Le message à la source diffère de la copie enregistrée. Voir le bloc fresh ci-dessous.",
   "msg.services_etat.no_text_source": "Aucun texte trouvé à la source.",
   "msg.services_etat.owner_not_in_recipients": "Le titulaire n'est pas enregistré parmi les destinataires de ce mail : pour un mail collecté c'est un manque de la base, PAS la preuve qu'il n'est pas en À ou en copie ; `{prog} message show --fresh` relit l'en-tête à la source.",
   "msg.services_etat.to_summarise": "Pas encore résumé : pièce {ids}. Une fois lue, dis en une phrase ce qu'elle contient, pour la retrouver : `{prog} note add attachment:{id} \"…\"` (dossier sensible : seulement de quoi il s'agit).",

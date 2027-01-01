@@ -26,11 +26,6 @@ var (
 	discardedLabels     = []string{"DRAFT", "SPAM", "TRASH"}
 
 	cidImageRe     = regexp.MustCompile(`(?is)<img\b[^>]*?\ssrc\s*=\s*(?:"cid:([^"]+)"|'cid:([^']+)')[^>]*>`)
-	anyImgRe       = regexp.MustCompile(`(?is)<img\b[^>]*>`)
-	imgAltRe       = regexp.MustCompile(`(?is)\balt\s*=\s*(?:"([^"]*)"|'([^']*)')`)
-	muteBlocksRe   = regexp.MustCompile(`(?is)<style\b.*?</style\s*>|<script\b.*?</script\s*>|<head\b.*?</head\s*>|<title\b.*?</title\s*>`)
-	blockTagsRe    = regexp.MustCompile(`(?i)</?(?:p|div|br|li|tr|h[1-4]|table|ul|ol|blockquote)\b[^>]*>`)
-	anyTagRe       = regexp.MustCompile(`<[^>]+>`)
 	blankRunRe     = regexp.MustCompile(`[ \t]+`)
 	lineEdgesRe    = regexp.MustCompile(` *\n *`)
 	emptyLinesRe   = regexp.MustCompile(`\n[ \t\n\r\f\v]*\n+`)
@@ -394,23 +389,7 @@ func renderHTMLWithImages(htmlContent string, imageParts []*gmailPart) string {
 }
 
 func htmlToPlainText(source string) string {
-	if source == "" {
-		return ""
-	}
-	t := muteBlocksRe.ReplaceAllString(source, "")
-	t = anyImgRe.ReplaceAllStringFunc(t, func(tag string) string {
-		if m := imgAltRe.FindStringSubmatch(tag); len(m) > 0 {
-			alt := strings.TrimSpace(core.UnescapeHTML(cmp.Or(m[1], m[2])))
-			if alt != "" {
-				return " " + alt + " "
-			}
-		}
-		return ""
-	})
-	t = blockTagsRe.ReplaceAllString(t, "\n")
-	t = anyTagRe.ReplaceAllString(t, "")
-	t = core.UnescapeHTML(t)
-	return cleanSpaces(t)
+	return wire.HTMLToText(source)
 }
 
 func cleanSpaces(text string) string {

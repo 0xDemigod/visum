@@ -23,9 +23,9 @@ func TestBodyFollowsMultipartSemantics(t *testing.T) {
 	withImage := mimeContainer("related", mimeEntity("text/html", `<p>Chart <img alt="sales" src="cid:img1"></p>`), image)
 	for name, tc := range map[string]struct{ raw, want string }{
 		"mixed keeps html and footer":    {mimeContainer("mixed", html, footer), "HTML version\n\nLegal footer"},
-		"mixed keeps related and footer": {mimeContainer("mixed", withImage, footer), "Chart  sales\n\nLegal footer"},
+		"mixed keeps related and footer": {mimeContainer("mixed", withImage, footer), "Chart sales\n\nLegal footer"},
 		"alternative keeps plain":        {mimeContainer("alternative", plain, html), "Plain version"},
-		"alternative falls back to html": {mimeContainer("alternative", mimeEntity("text/plain", " "), withImage), "Chart  sales"},
+		"alternative falls back to html": {mimeContainer("alternative", mimeEntity("text/plain", " "), withImage), "Chart sales"},
 		"nested alternative and footer": {
 			mimeContainer("mixed", mimeContainer("alternative", plain, html), footer), "Plain version\n\nLegal footer",
 		},

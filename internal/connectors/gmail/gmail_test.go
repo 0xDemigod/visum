@@ -357,7 +357,7 @@ func TestReadMailParsingICalAndStaleRefs(t *testing.T) {
 	}
 	if msg.Subject != "Devis été" || msg.SourceClass != core.SourceClassOther ||
 		msg.ICalUID != "ev-uid-1" || msg.MeetingType != "request" ||
-		msg.Body != "Café [image 1]\n\nlogo" || len(msg.Images) != 1 || len(msg.Attachments) != 0 {
+		msg.Body != "Café [image 1]\nlogo" || len(msg.Images) != 1 || len(msg.Attachments) != 0 {
 		t.Errorf("parsed mail mismatch: %+v", msg)
 	}
 

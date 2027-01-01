@@ -125,6 +125,24 @@ type BriefDayResult struct {
 	InFull                string                 `json:"in_full"`
 }
 
+func briefCollectionLines(rows []map[string]any, loc *time.Location) []BriefSourceLine {
+	passes := make([]core.CollectionPass, 0, len(rows))
+	for _, row := range rows {
+		passes = append(passes, core.CollectionPass{
+			Connector: rowString(row, "connecteur"), FinishedAt: textPtr(row, "fin"),
+		})
+	}
+	lines := make([]BriefSourceLine, 0, len(passes))
+	for _, pass := range core.FilterRelevantCollectionPasses(passes, nil) {
+		line := BriefSourceLine{Connector: pass.Connector}
+		if pass.FinishedAt != nil {
+			line.AtLocal = localPtr(*pass.FinishedAt, loc)
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
 func (d *DB) BriefDay(ctx context.Context, nowISO string, loc *time.Location, tr *core.Translator) (BriefDayResult, error) {
 	return d.BriefDayIn(ctx, nowISO, loc, tr, nil)
 }
@@ -148,11 +166,7 @@ func (d *DB) BriefDayIn(ctx context.Context, nowISO string, loc *time.Location, 
 		if err != nil {
 			return err
 		}
-		for _, row := range passRows {
-			result.LastCollected = append(result.LastCollected, BriefSourceLine{
-				Connector: rowString(row, "connecteur"), AtLocal: localPtr(rowString(row, "fin"), loc),
-			})
-		}
+		result.LastCollected = briefCollectionLines(passRows, loc)
 		urgencies, deferred, err := d.briefUrgencies(ctx, c, nowISO, loc, tr, scope)
 		if err != nil {
 			return err

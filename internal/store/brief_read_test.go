@@ -3,8 +3,10 @@ package store
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func seedBriefFixture(t *testing.T, db *DB) {
@@ -92,5 +94,25 @@ func TestBriefMeeting(t *testing.T) {
 	}
 	if got := historiqueRows(t, db); got != before {
 		t.Fatal("a brief meeting writes nothing")
+	}
+}
+
+func TestBriefCollectionLines(t *testing.T) {
+	rows := []map[string]any{
+		{"connecteur": "whatsapp:teams", "fin": "2026-12-11T09:00:00Z"},
+		{"connecteur": "m365:teams", "fin": "2026-12-11T08:30:00Z"},
+		{"connecteur": "m365", "fin": "2026-12-11T08:00:00Z"},
+		{"connecteur": "whatsapp", "fin": "2026-12-10T07:00:00Z"},
+	}
+	want := []BriefSourceLine{
+		{Connector: "whatsapp:teams", AtLocal: localPtr("2026-12-11T09:00:00Z", time.UTC)},
+		{Connector: "m365:teams", AtLocal: localPtr("2026-12-11T08:30:00Z", time.UTC)},
+		{Connector: "m365", AtLocal: localPtr("2026-12-11T08:00:00Z", time.UTC)},
+	}
+	if got := briefCollectionLines(rows, time.UTC); !reflect.DeepEqual(got, want) {
+		t.Fatalf("last collected: got %+v, want %+v", got, want)
+	}
+	if got := briefCollectionLines(nil, time.UTC); got == nil || len(got) != 0 {
+		t.Fatalf("no passes: want an empty array, got %#v", got)
 	}
 }

@@ -12,17 +12,24 @@ type htmlTextTag struct {
 	closing bool
 }
 
+type htmlTextCell struct {
+	table int
+	start int
+}
+
 type htmlPlainText struct {
-	out    strings.Builder
-	space  bool
-	lines  int
-	pre    bool
-	inCell bool
+	out        strings.Builder
+	space      bool
+	lines      int
+	pre        bool
+	tableDepth int
+	cells      []htmlTextCell
 }
 
 func HTMLToText(source string) string {
 	var text htmlPlainText
 	inHead := false
+	missingEnd := map[string]bool{}
 	for source != "" {
 		i := strings.IndexByte(source, '<')
 		if i < 0 {
@@ -36,11 +43,20 @@ func HTMLToText(source string) string {
 		}
 		source = source[i:]
 		if strings.HasPrefix(source, "<!--") {
-			end := strings.Index(source[4:], "-->")
-			if end < 0 {
-				break
+			if !missingEnd["comment"] {
+				if end := strings.Index(source[4:], "-->"); end >= 0 {
+					source = source[end+7:]
+					continue
+				}
+				missingEnd["comment"] = true
 			}
-			source = source[end+7:]
+			source = source[4:]
+			if end := strings.IndexAny(source, "<>"); end >= 0 {
+				if source[end] == '>' {
+					end++
+				}
+				source = source[end:]
+			}
 			continue
 		}
 		tag, n := readHTMLTextTag(source)
@@ -58,7 +74,16 @@ func HTMLToText(source string) string {
 		case tag.name == "body" && !tag.closing:
 			inHead = false
 		case !tag.closing && (tag.name == "script" || tag.name == "style" || tag.name == "title"):
-			source = skipHTMLTextBlock(source, tag.name)
+			if !missingEnd[tag.name] {
+				if rest, ok := skipHTMLTextBlock(source, tag.name); ok {
+					source = rest
+				} else {
+					missingEnd[tag.name] = true
+				}
+			}
+		case inHead && !tag.closing && (tag.name == "p" || tag.name == "div" || tag.name == "table"):
+			inHead = false
+			text.tag(tag)
 		case !inHead:
 			text.tag(tag)
 		}
@@ -140,7 +165,7 @@ func htmlTextTagEnd(source string, start int) int {
 	return -1
 }
 
-func skipHTMLTextBlock(source, name string) string {
+func skipHTMLTextBlock(source, name string) (string, bool) {
 	for source != "" {
 		i := strings.Index(source, "</")
 		if i < 0 {
@@ -148,11 +173,11 @@ func skipHTMLTextBlock(source, name string) string {
 		}
 		tag, n := readHTMLTextTag(source[i:])
 		if n > 0 && tag.closing && tag.name == name {
-			return source[i+n:]
+			return source[i+n:], true
 		}
 		source = source[i+2:]
 	}
-	return ""
+	return "", false
 }
 
 func htmlTextImageAlt(attrs string) string {
@@ -201,23 +226,27 @@ func htmlTextAttributeValue(attrs string) (string, string) {
 func (t *htmlPlainText) tag(tag htmlTextTag) {
 	switch tag.name {
 	case "br":
-		if t.inCell {
-			t.space = true
-		} else {
-			t.line(min(2, t.lines+1))
-		}
+		t.line(min(2, t.lines+1))
 	case "td", "th":
-		t.inCell = !tag.closing
-		t.space = true
-	case "tr", "table":
-		t.inCell = false
-		t.line(1)
-	case "p", "li", "ul", "ol", "div", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "hr":
-		if t.inCell {
+		t.finishCell()
+		if !tag.closing {
+			t.cells = append(t.cells, htmlTextCell{t.tableDepth, t.out.Len()})
 			t.space = true
-		} else {
-			t.line(1)
 		}
+	case "tr":
+		t.finishCell()
+		t.line(1)
+	case "table":
+		if tag.closing {
+			t.finishCell()
+			t.tableDepth = max(0, t.tableDepth-1)
+		}
+		t.line(1)
+		if !tag.closing {
+			t.tableDepth++
+		}
+	case "p", "li", "ul", "ol", "div", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "hr":
+		t.line(1)
 	case "pre":
 		t.line(1)
 		t.pre = !tag.closing
@@ -230,7 +259,22 @@ func (t *htmlPlainText) tag(tag htmlTextTag) {
 	}
 }
 
+func (t *htmlPlainText) finishCell() {
+	n := len(t.cells)
+	if n == 0 || t.cells[n-1].table != t.tableDepth {
+		return
+	}
+	if t.out.Len() > t.cells[n-1].start {
+		t.lines = 0
+		t.space = true
+	}
+	t.cells = t.cells[:n-1]
+}
+
 func (t *htmlPlainText) line(n int) {
+	if n := len(t.cells); n > 0 && t.out.Len() == t.cells[n-1].start {
+		return
+	}
 	t.lines = max(n, t.lines)
 	t.space = false
 }

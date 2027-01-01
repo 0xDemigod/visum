@@ -7,7 +7,7 @@
 Accède à tout serveur d'agendas **CalDAV** conforme RFC 4791 (Apple iCloud Calendar, Fastmail, Nextcloud, Infomaniak, Radicale, Baikal ou tout serveur CalDAV compatible) avec la seule bibliothèque standard Go.
 
 Mêmes garde-fous `preflight` (SHA-256), même parole du titulaire (`--approval`), mêmes mandats.
-Aucun événement n'est créé, modifié ou supprimé seul, et **par défaut l'écriture directe est fermée** : Visum lit les agendas et refuse les écritures tant que le titulaire n'a pas posé `ENVOI=direct`.
+Aucun événement n'est créé, modifié ou supprimé seul, et **par défaut l'écriture directe est fermée** : Visum lit les agendas et refuse les écritures tant que le titulaire n'a pas posé `SEND_MODE=direct`.
 
 ## 1. Prérequis et points d'entrée courants
 
@@ -30,24 +30,24 @@ Visum gère **tous vos espaces, comptes et connecteurs dans une seule base SQLit
 `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
 
 ```ini
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.caldav_perso]
-espace = perso
+[account.caldav_perso]
+space = perso
 provider = caldav
-identifiant = vous@exemple.com
-agendas = Personnel, Famille
-envoi_mode = brouillon
+identifier = vous@exemple.com
+calendars = Personnel, Famille
+send_mode = draft
 
 [notification]
-; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec wakeup_command
 mode = none
 ```
 
-- `agendas` : filtre facultatif de noms ou d'identifiants d'agendas séparés par des virgules (`*` lit tous les agendas visibles ; s'il est omis, `CALDAV_CALENDARS` ou tous les agendas visibles sont lus).
+- `calendars` : filtre facultatif de noms ou d'identifiants d'agendas séparés par des virgules (`*` lit tous les agendas visibles ; s'il est omis, `CALDAV_CALENDARS` ou tous les agendas visibles sont lus).
 - Cibler ce compte depuis la CLI :
 
 ```bash
@@ -73,10 +73,10 @@ Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la lign
 | Clé | Défaut | Sens |
 |---|---|---|
 | `CALDAV_EMAIL` | `CALDAV_USER` (si adresse mail) | Adresse mail du titulaire utilisée pour reconnaître ses invitations `ATTENDEE` et répondre `PARTSTAT` |
-| `CALDAV_CALENDARS` | tous les agendas visibles | Filtre d'agendas par défaut (séparés par des virgules) si `agendas` n'est pas défini dans `assistant.ini` |
-| `ENVOI` | `brouillon` | `brouillon` (défaut sûr, écriture fermée) ou `direct` (uniquement sur ordre explicite du titulaire) |
+| `CALDAV_CALENDARS` | tous les agendas visibles | Filtre d'agendas par défaut (séparés par des virgules) si `calendars` n'est pas défini dans `assistant.ini` |
+| `SEND_MODE` | `draft` | `draft` (défaut sûr, écriture fermée) ou `direct` (uniquement sur ordre explicite du titulaire) |
 
-Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.
+Relancer `--settings` ne change que les clés saisies ; une valeur vide (`SEND_MODE=`) retire la clé. Une clé inconnue est refusée.
 
 > **Sécurité** : `CALDAV_PASSWORD` n'est jamais renvoyé par `visum connection --state` (qui ne liste que les noms des clés rangées), jamais journalisé et jamais inclus dans un message d'erreur ; `visum backup` le copie avec le reste de la base. Préférez toujours un **mot de passe d'application** à votre mot de passe principal.
 
@@ -91,7 +91,7 @@ visum state                                    # vérifier la santé du compte e
 
 ## 5. Garde-fous d'écriture et pré-vol
 
-- **Écriture fermée par défaut** : lorsque `ENVOI` est absent ou vaut `brouillon`, toute écriture d'agenda (`agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`) est refusée avec `msg.caldav.send_disabled`. Seul le titulaire peut ouvrir l'écriture directe en posant `ENVOI=direct` via `visum connection --settings --connector caldav`.
+- **Écriture fermée par défaut** : lorsque `SEND_MODE` est absent ou vaut `draft`, toute écriture d'agenda (`agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`) est refusée avec `msg.caldav.send_disabled`. Seul le titulaire peut ouvrir l'écriture directe en posant `SEND_MODE=direct` via `visum connection --settings --connector caldav`.
 - **Pré-vol SHA-256** : chaque écriture sortante reste soumise à `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N` (un engagement demande aussi un mandat d'engagement actif ; sauf mandat qui laisse l'écriture partir seule, le oui du titulaire est d'abord enregistré avec `visum preflight approve PF-N`).
 - **Concurrence optimiste (`If-None-Match` / `If-Match` ETag)** : la création d'événement (`PUT`) envoie `If-None-Match: *` pour éviter d'écraser un UID existant, tandis que les modifications, réponses et suppressions envoient l'ETag lu lors de la collecte (`If-Match: "<etag>"`) lorsque le serveur en fournit un. Si l'événement a changé sur le serveur CalDAV (`412 Precondition Failed`), Visum refuse l'écriture (`msg.caldav.etag_conflict`) afin de relire avant de recommencer.
 - **Écritures incertaines** : un délai expiré, une coupure réseau ou une réponse `5xx` après le départ de la requête renvoie `write_uncertain`, ce qui verrouille la réservation sans jamais relancer automatiquement.

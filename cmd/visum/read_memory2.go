@@ -359,11 +359,16 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	}
 	states := make([]core.Value, len(profile.States))
 	for i, state := range profile.States {
+		reason := state.Reason
+		if reason != nil {
+			word := core.CaseStateReason(i == 0, *reason)
+			reason = &word
+		}
 		states[i] = objectOf(
 			fld("etat", core.StringValue(state.State)),       //nolint:misspell // internal key, translated at the boundary
 			fld("le", nullableTextValue(state.At)),           //nolint:misspell // internal key, translated at the boundary
 			fld("par", core.StringValue(state.By)),           //nolint:misspell // internal key, translated at the boundary
-			fld("raison", nullableTextValue(state.Reason)),   //nolint:misspell // internal key, translated at the boundary
+			fld("raison", nullableTextValue(reason)),         //nolint:misspell // internal key, translated at the boundary
 			fld("parole", nullableTextValue(state.Approval)), //nolint:misspell // internal key, translated at the boundary
 		)
 	}
@@ -382,7 +387,7 @@ func caseProfileValue(profile store.CaseProfile) core.Value {
 	for i, link := range profile.Links {
 		links[i] = objectOf(
 			fld("id", core.IntValue(link.ID)),
-			fld("systeme", core.StringValue(link.System)), //nolint:misspell // internal key, translated at the boundary
+			fld("systeme", core.StringValue(choiceEnglish(link.System))), //nolint:misspell // internal key, translated at the boundary
 			fld("type", core.StringValue(link.Type)),
 			fld("valeur", core.StringValue(link.Value)),     //nolint:misspell // internal key, translated at the boundary
 			fld("libelle", nullableTextValue(link.Caption)), //nolint:misspell // internal key, translated at the boundary

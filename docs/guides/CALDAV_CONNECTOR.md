@@ -7,7 +7,7 @@
 Accesses any RFC 4791 **CalDAV** calendar server (Apple iCloud Calendar, Fastmail, Nextcloud, Infomaniak, Radicale, Baikal, or any compliant CalDAV server) using only the Go standard library.
 
 Same SHA-256 Pre-Flight gate, same owner approval (`--approval`), same mandates.
-No event is created, modified, or deleted unattended, and **by default direct calendar writing is closed**: Visum reads calendars and blocks writes until the owner explicitly sets `ENVOI=direct`.
+No event is created, modified, or deleted unattended, and **by default direct calendar writing is closed**: Visum reads calendars and blocks writes until the owner explicitly sets `SEND_MODE=direct`.
 
 ## 1. Prerequisites and Common Endpoints
 
@@ -30,24 +30,24 @@ Visum manages **all your spaces, accounts, and connectors in a single SQLite dat
 `~/.config/assistant/assistant.ini` (Windows: `%APPDATA%\assistant\assistant.ini`):
 
 ```ini
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.caldav_perso]
-espace = perso
+[account.caldav_perso]
+space = perso
 provider = caldav
-identifiant = you@example.com
-agendas = Personal, Family
-envoi_mode = brouillon
+identifier = you@example.com
+calendars = Personal, Family
+send_mode = draft
 
 [notification]
-; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with wakeup_command
 mode = none
 ```
 
-- `agendas`: optional comma-separated calendar names or identifiers to read (`*` reads every visible calendar; when omitted, `CALDAV_CALENDARS` or all visible calendars are read).
+- `calendars`: optional comma-separated calendar names or identifiers to read (`*` reads every visible calendar; when omitted, `CALDAV_CALENDARS` or all visible calendars are read).
 - Target this account from the CLI:
 
 ```bash
@@ -73,10 +73,10 @@ Optional keys (one `KEY=VALUE` per line, no comment on the line: everything afte
 | Key | Default | Meaning |
 |---|---|---|
 | `CALDAV_EMAIL` | `CALDAV_USER` (if email) | Owner email address used to match `ATTENDEE` invitations and `PARTSTAT` replies |
-| `CALDAV_CALENDARS` | all visible calendars | Default comma-separated calendar filter when `agendas` is not set in `assistant.ini` |
-| `ENVOI` | `brouillon` | `brouillon` (safe default, blocks writes) or `direct` (only on explicit owner instruction) |
+| `CALDAV_CALENDARS` | all visible calendars | Default comma-separated calendar filter when `calendars` is not set in `assistant.ini` |
+| `SEND_MODE` | `draft` | `draft` (safe default, blocks writes) or `direct` (only on explicit owner instruction) |
 
-Running `--settings` again changes only the keys you type; an empty value (`ENVOI=`) removes a key. Unknown keys are refused.
+Running `--settings` again changes only the keys you type; an empty value (`SEND_MODE=`) removes a key. Unknown keys are refused.
 
 > **Security**: `CALDAV_PASSWORD` is never returned by `visum connection --state` (which lists only the names of the stored keys), never logged, and never included in error messages; `visum backup` copies it with the rest of the database. Always prefer an **app-specific password** over your main account password.
 
@@ -91,7 +91,7 @@ visum state                                    # verify account health and curso
 
 ## 5. Write Guardrails & Pre-Flight
 
-- **Writes closed by default**: when `ENVOI` is absent or set to `brouillon`, every calendar write (`agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`) is refused with `msg.caldav.send_disabled`. Only the owner may enable direct writes by setting `ENVOI=direct` via `visum connection --settings --connector caldav`.
+- **Writes closed by default**: when `SEND_MODE` is absent or set to `draft`, every calendar write (`agenda reply`, `agenda create`, `agenda meeting`, `agenda modify`, `agenda delete`) is refused with `msg.caldav.send_disabled`. Only the owner may enable direct writes by setting `SEND_MODE=direct` via `visum connection --settings --connector caldav`.
 - **SHA-256 Pre-Flight**: every outbound calendar write requires `visum preflight open` -> `visum preflight confirm` -> `--preflight PF-N` (a commitment also needs an active commitment mandate; unless a mandate lets the write leave alone, the owner's yes is first recorded with `visum preflight approve PF-N`).
 - **Optimistic concurrency (`If-None-Match` / `If-Match` ETag)**: event creation (`PUT`) sends `If-None-Match: *` to prevent overwriting an existing UID, while updates, replies, and deletions send the ETag observed at read time (`If-Match: "<etag>"`) when the server provides one. If the event changed on the CalDAV server (`412 Precondition Failed`), Visum refuses the write (`msg.caldav.etag_conflict`) so you re-read before retrying.
 - **Uncertain writes**: timeouts, cut connections, and `5xx` responses after a write leaves the machine return `write_uncertain` so Visum locks the reservation instead of retrying automatically.

@@ -165,15 +165,28 @@ class TestDefaultVisumCommand(unittest.TestCase):
 
     def test_binary_on_path_without_pythonpath(self):
         self.assertEqual(self.commands("/opt/bin/visum"),
-                         [(["/opt/bin/visum", "backup"], None), (["/opt/bin/visum", "state"], None)])
+                         [(["/opt/bin/visum", "backup"], None), (["/opt/bin/visum", "config", "--help"], None),
+                          (["/opt/bin/visum", "config", "migrate"], None),
+                          (["/opt/bin/visum", "state"], None)])
+
+    def test_config_calls_alone_run_without_the_client_key_and_the_socket(self):
+        with mock.patch.dict(os.environ, {"VISUM_CLIENT_KEY": "vk_fake", "VISUM_SOCKET": "/absent.sock"}):
+            envs = {tuple(cmd[1:]): env for cmd, env in self.commands("/opt/bin/visum")}
+        for call in (("config", "--help"), ("config", "migrate")):
+            self.assertNotIn("VISUM_CLIENT_KEY", envs[call])
+            self.assertNotIn("VISUM_SOCKET", envs[call])
+        self.assertIsNone(envs[("backup",)])
+        self.assertIsNone(envs[("state",)])
 
     def test_default_install_path_when_not_on_path(self):
         self.assertEqual([cmd for cmd, _ in self.commands(None)],
-                         [["/home/u/.local/bin/visum", "backup"], ["/home/u/.local/bin/visum", "state"]])
+                         [["/home/u/.local/bin/visum", "backup"], ["/home/u/.local/bin/visum", "config", "--help"],
+                          ["/home/u/.local/bin/visum", "config", "migrate"],
+                          ["/home/u/.local/bin/visum", "state"]])
 
     def test_visum_option_wins(self):
         self.assertEqual([cmd for cmd, _ in self.commands("/opt/bin/visum", visum="launch --x")],
-                         [["launch", "--x", "backup"], ["launch", "--x", "state"]])
+                         [["launch", "--x", "backup"], ["launch", "--x", "config", "--help"], ["launch", "--x", "config", "migrate"], ["launch", "--x", "state"]])
 
 
 class TestArtifact(unittest.TestCase):
@@ -255,10 +268,10 @@ class TestBinaryPlan(unittest.TestCase):
 
     def test_release_plan_order(self):
         steps = ur.binary_plan("release", "v1.0.0", "visum-linux-x86_64", "/b/visum", True, 90)
-        self.assertEqual(len(steps), 9)
+        self.assertEqual(len(steps), 10)
         order = ["CI is green", "download visum-linux-x86_64", "verify the SHA-256", "visum backup",
                  "keep collection passes out", "stage", "keep the installed binary as /b/visum.previous",
-                 "os.replace", "visum state"]
+                 "os.replace", "config migrate", "visum state"]
         for step, key in zip(steps, order):
             self.assertIn(key, step)
             self.assertTrue(step.startswith("would "))

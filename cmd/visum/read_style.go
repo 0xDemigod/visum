@@ -13,7 +13,7 @@ import (
 )
 
 func learningEmbeddingModel(native nativeRead) string {
-	model := strings.TrimSpace(native.conf.Opt("recherche", "modele")) //nolint:misspell // section, key and value names, shared with Python
+	model := strings.TrimSpace(native.conf.Opt(core.SectionSearch, core.KeyModel)) //nolint:misspell // section, key and value names, shared with Python
 	if model == "" {
 		return "multilingual-e5-small"
 	}
@@ -141,11 +141,11 @@ func styleShowVerb(native nativeRead, v *leafValues, internal string, wantJSON b
 	history := make([]core.Value, len(result.History))
 	for i, line := range result.History {
 		history[i] = objectOf(
-			fld("champ", core.StringValue(line.Field)),   //nolint:misspell // internal key, translated at the boundary
-			fld("avant", nullableTextValue(line.Before)), //nolint:misspell // internal key, translated at the boundary
-			fld("apres", nullableTextValue(line.After)),  //nolint:misspell // internal key, translated at the boundary
-			fld("par", core.StringValue(line.By)),        //nolint:misspell // internal key, translated at the boundary
-			fld("le", nullableTextValue(line.At)),        //nolint:misspell // internal key, translated at the boundary
+			fld("champ", core.StringValue(core.FieldWord(line.Field))),                      //nolint:misspell // internal key, translated at the boundary
+			fld("avant", nullableTextValue(core.StyleHistoryWord(line.Field, line.Before))), //nolint:misspell // internal key, translated at the boundary
+			fld("apres", nullableTextValue(core.StyleHistoryWord(line.Field, line.After))),  //nolint:misspell // internal key, translated at the boundary
+			fld("par", core.StringValue(line.By)),                                           //nolint:misspell // internal key, translated at the boundary
+			fld("le", nullableTextValue(line.At)),                                           //nolint:misspell // internal key, translated at the boundary
 		)
 	}
 	obj.Set("historique", core.ListValue(history)) //nolint:misspell // internal key, translated at the boundary
@@ -348,11 +348,16 @@ func styleLineValue(line store.StyleLineView) core.Value {
 }
 
 func styleApprovalValue(line *store.StyleApprovalLine) core.Value {
+	author := line.Author
+	if author != nil && line.Source != nil && *line.Source == core.ApprovalSourceNotes {
+		label := core.ApprovalAuthorLabel(*author)
+		author = &label
+	}
 	return objectOf(
 		fld("id", core.IntValue(line.ID)),
 		fld("canal_fil", int64PtrValue(line.ChannelThread)),      //nolint:misspell // internal key, translated at the boundary
 		fld("canal_msg", int64PtrValue(line.ChannelMessage)),     //nolint:misspell // internal key, translated at the boundary
-		fld("auteur", nullableTextValue(line.Author)),            //nolint:misspell // internal key, translated at the boundary
+		fld("auteur", nullableTextValue(author)),                 //nolint:misspell // internal key, translated at the boundary
 		fld("dite_le", nullableTextValue(line.StatedAt)),         //nolint:misspell // internal key, translated at the boundary
 		fld("statut_verif", nullableTextValue(line.CheckStatus)), //nolint:misspell // internal key, translated at the boundary
 		fld("source", nullableTextValue(line.Source)),
@@ -395,13 +400,13 @@ func learningSignalsVerb(native nativeRead, v *leafValues, internal string, want
 	stdout, stderr io.Writer) int {
 	opts := store.LearningSignalOptions{
 		NowISO:            nowISO(native),
-		WindowDays:        v.limitPtr("fenetre"),                                             //nolint:misspell // internal dest name
-		Limit:             v.limitPtr("limite"),                                              //nolint:misspell // internal dest name
-		Family:            v.choice("famille"),                                               //nolint:misspell // internal dest name
-		IncludeMasked:     v.flag("tous"),                                                    //nolint:misspell // internal dest name
-		DefaultWindowDays: confIntValue(native.conf, "apprentissage", "fenetre_jours", 0),    //nolint:misspell // section and key names, shared with Python
-		DefaultCap:        confIntValue(native.conf, "apprentissage", "plafond", 0),          //nolint:misspell // section and key names, shared with Python
-		IntervalDays:      confIntValue(native.conf, "apprentissage", "intervalle_jours", 0), //nolint:misspell // section and key names, shared with Python
+		WindowDays:        v.limitPtr("fenetre"),                                                    //nolint:misspell // internal dest name
+		Limit:             v.limitPtr("limite"),                                                     //nolint:misspell // internal dest name
+		Family:            v.choice("famille"),                                                      //nolint:misspell // internal dest name
+		IncludeMasked:     v.flag("tous"),                                                           //nolint:misspell // internal dest name
+		DefaultWindowDays: confIntValue(native.conf, core.SectionLearning, core.KeyWindowDays, 0),   //nolint:misspell // section and key names, shared with Python
+		DefaultCap:        confIntValue(native.conf, core.SectionLearning, core.KeyCap, 0),          //nolint:misspell // section and key names, shared with Python
+		IntervalDays:      confIntValue(native.conf, core.SectionLearning, core.KeyIntervalDays, 0), //nolint:misspell // section and key names, shared with Python
 		EmbeddingModel:    learningEmbeddingModel(native),
 		Location:          native.rt.loc,
 		Translator:        native.rt.tr,

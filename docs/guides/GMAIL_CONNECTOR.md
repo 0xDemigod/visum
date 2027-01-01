@@ -14,36 +14,36 @@ Visum runs **all your spaces, accounts, and connectors in a single SQLite databa
 `~/.config/assistant/assistant.ini`:
 
 ```ini
-[espace.pro]
-nom = Company A
-categorie = pro
-actif = 1
+[space.pro]
+name = Company A
+category = work
+active = 1
 
-[espace.perso]
-nom = Personal
-categorie = perso
-actif = 1
+[space.perso]
+name = Personal
+category = personal
+active = 1
 
-[compte.m365-pro]
-espace = pro
+[account.m365-pro]
+space = pro
 provider = m365
-identifiant = you@company-a.example
-envoi_mode = direct
+identifier = you@company-a.example
+send_mode = direct
 
-[compte.google-perso]
-espace = perso
+[account.google-perso]
+space = perso
 provider = gmail
-identifiant = you@gmail.com
-envoi_mode = brouillon
+identifier = you@gmail.com
+send_mode = draft
 ; * = all non-hidden Google calendars (primary + shared); or comma-separated names/IDs
-agendas = *
+calendars = *
 
 [notification]
-; without a Microsoft 365 account there is no Teams notes chat: use none, or command with commande_reveil
+; without a Microsoft 365 account there is no Teams notes chat: use none, or command with wakeup_command
 mode = none
 ```
 
-> **Backward compatibility**: single-connector configs (`[connecteur] module = gmail`) and simple multi-provider configs (`[connecteurs] actifs = m365, gmail`) remain 100% supported. You can also pause an entire space (e.g., during holidays) by setting `actif = 0` under `[espace.<slug>]`.
+> **Backward compatibility**: single-connector configs (`[connector] module = gmail`) and simple multi-provider configs (`[connectors] active = m365, gmail`) remain 100% supported. You can also pause an entire space (e.g., during holidays) by setting `active = 0` under `[space.<slug>]`.
 
 Target or filter any space/account/tool from the CLI:
 
@@ -77,12 +77,12 @@ Run `visum connection --settings --connector gmail`, type each line (input is hi
 ```
 CLIENT_ID=…
 CLIENT_SECRET=…
-ENVOI=brouillon
+SEND_MODE=draft
 ```
 
-The settings and the OAuth token are stored in the `secret` table of `assistant.db` (mode `600`), never in a file; no command prints them and `visum backup` carries them. A second Gmail account (`[compte.<slug>]` with its own `dossier`) gets its own rows: add `--account <slug>`. An empty value removes a key (`ENVOI=` goes back to draft mode).
+The settings and the OAuth token are stored in the `secret` table of `assistant.db` (mode `600`), never in a file; no command prints them and `visum backup` carries them. A second Gmail account (`[account.<slug>]` with its own `folder`) gets its own rows: add `--account <slug>`. An empty value removes a key (`SEND_MODE=` goes back to draft mode).
 
-Upgrading from an older version: the first command moves `~/.config/assistant/gmail/app.env` and `token.json` (or those of an account's `dossier`, or of `ASSISTANT_GMAIL_DIR`) into the database and renames them `*.migre`; delete those copies once everything works.
+Upgrading from an older version: the first command moves `~/.config/assistant/gmail/app.env` and `token.json` (or those of an account's `folder`, or of `ASSISTANT_GMAIL_DIR`) into the database and renames them `*.migre`; delete those copies once everything works.
 
 ## 4. Sign in and first pass
 
@@ -111,10 +111,10 @@ visum mail reply --message ID --text "…" --preflight PF-N --approval "notes <i
 |---|---|---|
 | `… --dry-run` | nothing | shows refusals and planned calls, writes nothing |
 | `… --draft` | confirmed pre-flight **and** validated proposal or authorization | draft created, read back, and compared — **not sent**; single-use per pre-flight |
-| without `--draft`, `ENVOI=brouillon` | — | refused with `draft_mode` |
-| without `--draft`, `ENVOI=direct` | confirmed pre-flight and validated proposal or authorization | draft, read-back, send; never replayed |
+| without `--draft`, `SEND_MODE=draft` | — | refused with `draft_mode` |
+| without `--draft`, `SEND_MODE=direct` | confirmed pre-flight and validated proposal or authorization | draft, read-back, send; never replayed |
 
-`ENVOI=direct` is only enabled on explicit instruction from the account holder.
+`SEND_MODE=direct` is only enabled on explicit instruction from the account holder.
 
 ### Multi-calendar Google Calendar commands
 

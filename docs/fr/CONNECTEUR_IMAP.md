@@ -16,23 +16,23 @@ Visum gère **tous vos espaces, comptes et connecteurs dans une seule base SQLit
 `~/.config/assistant/assistant.ini` (Windows : `%APPDATA%\assistant\assistant.ini`) :
 
 ```ini
-[espace.perso]
-nom = Personnel
-categorie = perso
-actif = 1
+[space.perso]
+name = Personnel
+category = personal
+active = 1
 
-[compte.mail-perso]
-espace = perso
+[account.mail-perso]
+space = perso
 provider = imap
-identifiant = vous@exemple.org
-envoi_mode = brouillon
+identifier = vous@exemple.org
+send_mode = draft
 
 [notification]
-; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec commande_reveil
+; sans compte Microsoft 365, il n'y a pas de chat de notes Teams : none, ou command avec wakeup_command
 mode = none
 ```
 
-> **Rétrocompatibilité** : les configurations mono-connecteur (`[connecteur] module = imap`) ou multi-connecteurs simples (`[connecteurs] actifs = m365, gmail, imap`) restent 100 % prises en charge. Passez `actif = 0` sous `[espace.<slug>]` pour mettre en pause tout un espace.
+> **Rétrocompatibilité** : les configurations mono-connecteur (`[connector] module = imap`) ou multi-connecteurs simples (`[connectors] active = m365, gmail, imap`) restent 100 % prises en charge. Passez `active = 0` sous `[space.<slug>]` pour mettre en pause tout un espace.
 
 Cibler ce compte depuis la CLI :
 
@@ -72,9 +72,9 @@ Clés facultatives (une ligne `CLE=VALEUR` chacune, sans commentaire sur la lign
 | `IMAP_AUTHSERV_ID` | vide | le serveur qui tamponne le courriel de votre fournisseur ; sans lui, DMARC vaut `absent` : voir [Nommer le serveur qui contrôle DMARC](#nommer-le-serveur-qui-contrôle-dmarc) |
 | `IMAP_CA_CERT` | vide | chemin d'un fichier PEM contenant un certificat CA de confiance pour TLS IMAP (et SMTP si `SMTP_CA_CERT` est vide) |
 | `SMTP_CA_CERT` | vide | chemin d'un fichier PEM contenant un certificat CA de confiance pour TLS SMTP ; repli sur `IMAP_CA_CERT` |
-| `ENVOI` | `brouillon` | `brouillon` (défaut sûr) ou `direct` (uniquement sur ordre explicite) |
+| `SEND_MODE` | `draft` | `draft` (défaut sûr) ou `direct` (uniquement sur ordre explicite) |
 
-Relancer `--settings` ne change que les clés saisies ; une valeur vide (`ENVOI=`) retire la clé. Une clé inconnue est refusée.
+Relancer `--settings` ne change que les clés saisies ; une valeur vide (`SEND_MODE=`) retire la clé. Une clé inconnue est refusée.
 
 > **Sécurité** : `IMAP_PASSWORD` et `SMTP_PASSWORD` ne sont jamais renvoyés par `visum connection --state` (qui ne liste que les noms des clés rangées), jamais journalisés et jamais inclus dans un message d'erreur ; `visum backup` les copie avec le reste de la base. Utilisez toujours un **mot de passe d'application** dédié plutôt que le mot de passe principal.
 >
@@ -147,10 +147,10 @@ Chaque écriture construit le message RFC-5322 / MIME, **le relit en mémoire** 
 |---|---|---|
 | `… --dry-run` | rien | évalue les garde-fous et montre les appels prévus, n'écrit rien |
 | `… --draft` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, déposé dans `IMAP_DRAFTS_FOLDER` (`\Draft`) — **non envoyé** ; une seule fois par pre-flight |
-| sans `--draft`, `ENVOI=brouillon` | — | refus `draft_mode` |
-| sans `--draft`, `ENVOI=direct` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, envoyé via SMTP (et archivé dans `IMAP_SENT_FOLDER` si configuré) ; jamais rejoué sur erreur incertaine. Si le serveur refuse une partie des destinataires, l'envoi est enregistré comme parti, `refused_recipients` les liste et le message d'origine revient en `to_reply` |
+| sans `--draft`, `SEND_MODE=draft` | — | refus `draft_mode` |
+| sans `--draft`, `SEND_MODE=direct` | pre-flight confirmé **et** proposition validée ou parole (`--approval`) | MIME vérifié, envoyé via SMTP (et archivé dans `IMAP_SENT_FOLDER` si configuré) ; jamais rejoué sur erreur incertaine. Si le serveur refuse une partie des destinataires, l'envoi est enregistré comme parti, `refused_recipients` les liste et le message d'origine revient en `to_reply` |
 
-`ENVOI=direct` ne se pose que sur ordre explicite du titulaire.
+`SEND_MODE=direct` ne se pose que sur ordre explicite du titulaire.
 
 **Marque dans la boîte** (coupée par défaut, `setting set marking 1`, ou `message mark`) : pose `\Flagged`. Le drapeau est lu sous `EXAMINE` ; le dossier n'est ouvert avec `SELECT` que s'il diffère, pour ce seul `UID STORE`.
 

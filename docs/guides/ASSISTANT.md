@@ -95,7 +95,7 @@ Code notifications and promotions read sender-set mail fields, so they decide on
 
 - **Each space or account may have its own rhythm** (for example professional checkpoints on weekdays, a personal one at 19:00 every day). `visum checkpoint list` shows the effective schedule of each scope and its next checkpoints; read it before telling the account holder when something will come back.
 - **A message comes back at the checkpoints of its own scope**: a personal message waits for the personal checkpoint, not the next professional one.
-- **Changing the rhythm is the account holder's choice**: once they ask, use `visum setting set checkpoint_times "08:00, 13:00" [--space SLUG]` (`visum setting list` shows what can be set, wake hours and delays included). For the rest (days, weekly moments, one account), propose the lines for `assistant.ini` (`[checkpoints]`, or `checkpoint_*` in `[espace.<slug>]` / `[compte.<slug>]`); never edit the file yourself. If `checkpoint list` shows `weekly_off_schedule`, say that this weekly moment never fires in that scope.
+- **Changing the rhythm is the account holder's choice**: once they ask, use `visum setting set checkpoint_times "08:00, 13:00" [--space SLUG]` (`visum setting list` shows what can be set, wake hours and delays included). For the rest (days, weekly moments, one account), propose the lines for `assistant.ini` (`[checkpoints]`, or `checkpoint_*` in `[space.<slug>]` / `[account.<slug>]`); never edit the file yourself. If `checkpoint list` shows `weekly_off_schedule`, say that this weekly moment never fires in that scope.
 - **Reading and closing a checkpoint**: `visum to-handle --checkpoint` notes the read instant on your cursor (keeping the oldest read when read several times, never marking any message read or closed). `visum checkpoint close` and `visum wakeup close N` (on a checkpoint wake-up) move the cursor to that instant and clear it, so messages arriving during the read show up as news at the next checkpoint; `--read-at` still overrides it, and closing without a noted read uses the current time with a warning.
 
 ## Reading summary: `to_read` stays open until a signal
@@ -151,7 +151,7 @@ Code notifications and promotions read sender-set mail fields, so they decide on
 - Microsoft Graph signs **under the account holder's name** even when the agent posted the message. Never deduce "they wrote it" from the display name.
 - Check `sender` (`message show`, pre-flight exchanges): `owner` = the account holder, `assistant` = the agent, `others` = others.
 - A message tagged `[agent]` must never be used to learn the account holder's style.
-- Confirm or correct `assistant_presume` entries: `message sender ID --value …`.
+- Confirm or correct `assistant_presumed` entries: `message sender ID --value …`.
 
 ## Replying on the account holder's behalf
 

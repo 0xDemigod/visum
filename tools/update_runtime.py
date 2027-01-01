@@ -16,7 +16,8 @@ A runtime checkout is the clone the `visum` launcher and the schedulers run from
    with success, neutral or skipped, at least one success, and no failing or pending commit status (non-code checks
    such as `deploy` are ignored by default; override with `--ignore-check`);
 6. `visum backup`, then keep collection passes out (new ones wait, running ones finish, `--wait` seconds at most), then
-   `git merge --ff-only <target>`, then `visum state` (pending schema migrations apply);
+   `git merge --ff-only <target>`, then `visum config migrate` as a dry run (a file with former names stops here, the
+   owner converts it), then `visum state` (pending schema migrations apply);
 7. report the old and the new revision.
 
 --dry-run fetches and reads CI, then says what it would do: no backup, no move, no migration.
@@ -33,7 +34,9 @@ unchanged). It keeps the same discipline: nothing is replaced unless every check
    malformed line or a mismatch refuses the update); with --main, build it instead (`go build -trimpath ./cmd/visum`);
 4. `visum backup` with the installed binary, keep collection passes out when a runtime checkout holds the lock files
    (`--wait`), stage the new binary (mode 0755) next to the installed one, keep the old one as `<name>.previous`,
-   swap with one atomic `os.replace`, then `visum state` (pending schema migrations apply).
+   swap with one atomic `os.replace`, then the same `visum config migrate` dry run and `visum state`.
+   A target without `config migrate` (1.x) is refused before anything is replaced while the configuration file holds no
+   former name: 1.x would ignore its safeguards (--dry-run downloads nothing, so it does not tell).
 
 --dry-run in binary mode reads CI and describes every step; it downloads, builds and writes nothing.
 The default install path is `~/.local/bin/visum` (Linux, macOS) or `%LOCALAPPDATA%\\visum\\visum.exe` (Windows).
@@ -267,7 +270,8 @@ def binary_plan(source, target, artifact, install_path, installed, wait, locked=
     steps.append(f"would stage the new binary (mode 0755) next to {install_path}")
     if installed:
         steps.append(f"would keep the installed binary as {install_path}.previous")
-    steps += [f"would swap it in atomically (os.replace) at {install_path}", "would run: visum state"]
+    steps += [f"would swap it in atomically (os.replace) at {install_path}",
+              "would run: visum config migrate (dry run)", "would run: visum state"]
     return steps
 
 
@@ -307,6 +311,59 @@ def report_text(report):
 
 class StepFailed(Exception):
     pass
+
+
+def local_env(env=None):
+    """`env` for the `config` calls alone: the socket refuses `config`, and `config migrate` every client key."""
+    base = os.environ if env is None else env
+    dropped = ("VISUM_CLIENT_KEY", "VISUM_SOCKET")
+    if not any(name in base for name in dropped):
+        return env
+    return {name: value for name, value in base.items() if name not in dropped}
+
+
+def knows_config_migrate(visum, cwd):
+    try:
+        must(visum + ["config", "--help"], cwd, local_env())
+    except StepFailed:
+        return False                            # a 1.x binary has no such command
+    return True
+
+
+def downgrade_check(visum, candidate, cwd, work):
+    """(refusal, environment for `visum backup`) when `candidate` may replace `visum`.
+
+    A 1.x binary ignores the English configuration names, so safeguards such as never_write would stop applying without
+    a message: refused while the file holds no former name. With the former file put back, `visum` itself refuses it, so
+    the backup reads a converted copy kept in `work`; the owner's file is not written."""
+    if not knows_config_migrate(visum, cwd):
+        return None, None
+    os.chmod(candidate, 0o755)                  # a downloaded file is not executable yet
+    if knows_config_migrate([candidate], cwd):
+        return None, None
+    data = json.loads(must(visum + ["--json", "config", "migrate"], cwd, local_env()))["data"]
+    path = data["path"]
+    if not os.path.isfile(path):
+        return None, None
+    if not data["changes"]:
+        return (f"the target is a 1.x binary and {path} holds no former name: 1.x ignores the English names, so "
+                "safeguards such as never_write would stop applying without a message. Put back the copy that "
+                f"`visum config migrate --write` kept ({path}.bak, or .bak.N for a later one), then run this again"), None
+    converted = os.path.join(work, "assistant.ini")
+    shutil.copyfile(path, converted)
+    env = dict(os.environ, ASSISTANT_CONF=converted)
+    must(visum + ["config", "migrate", "--write"], cwd, local_env(env))
+    return None, env
+
+
+def require_converted_config(visum, cwd):
+    """Dry run only: `visum state` refuses a file with former names, and converting it is the owner's call."""
+    if not knows_config_migrate(visum, cwd):
+        return
+    out = must(visum + ["config", "migrate"], cwd, local_env()) or ""
+    if "config migrate --write" in out:
+        raise StepFailed("the configuration file uses former names: run `visum config migrate --write`, "
+                         f"then `visum state`\n{out.strip()}")
 
 
 def run(cmd, cwd, env=None):
@@ -409,7 +466,7 @@ def update(args, report):
         or default_install_path(platform.system(), str(Path.home()), os.environ.get("LOCALAPPDATA"))]
     if args.dry_run:
         report["steps"] += ["would run: visum backup", f"would run: git merge --ff-only {target[:12]}",
-                            "would run: visum state"]
+                            "would run: visum config migrate (dry run)", "would run: visum state"]
         report.update(outcome="would update")
         return 0
     must(visum + ["backup"], root)
@@ -419,6 +476,7 @@ def update(args, report):
         report.update(new=describe(root, git(root, "rev-parse", "HEAD")))
         report["steps"].append("fast-forwarded")
         try:
+            require_converted_config(visum, root)
             must(visum + ["state"], root)
         except StepFailed as e:
             raise StepFailed(f"{e} (the code moved; to go back, restore the backup taken above together with "
@@ -550,10 +608,16 @@ def update_binary(args, report):
             report["sha256"] = digest
             report["steps"].append(f"SHA-256 verified against {SUMS_NAME}")
         visum = shlex.split(args.visum) if args.visum else [install]
+        backup_env = None
+        if installed or args.visum:
+            refusal, backup_env = downgrade_check(visum, candidate, checkout, work)
+            if refusal:
+                report.update(outcome="refused", reason=refusal)      # nothing was replaced
+                return 1
         backed_up = swapped = kept = False
         try:
             if installed or args.visum:
-                must(visum + ["backup"], checkout)
+                must(visum + ["backup"], checkout, backup_env)
                 backed_up = True
                 report["steps"].append("visum backup done")
             else:
@@ -562,6 +626,7 @@ def update_binary(args, report):
                 kept = stage_and_swap(candidate, install)
                 swapped = True
                 report["steps"].append(f"swapped atomically at {install}")
+                require_converted_config(visum, checkout)
                 must(visum + ["state"], checkout)
         except StepFailed as e:
             raise StepFailed(f"{e} ({rollback_hint(swapped, backed_up, install, kept)})") from e

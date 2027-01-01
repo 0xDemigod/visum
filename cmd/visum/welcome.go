@@ -120,12 +120,12 @@ func welcomeOptions(native nativeRead, short bool) (store.WelcomeOptions, string
 	tr := native.rt.tr
 	opts := store.WelcomeOptions{
 		NowISO: core.ToUTCISO(native.now), Location: native.rt.loc, Translator: tr,
-		Short: short, DefaultMark: native.rt.conf.Opt("general", "marque_defaut"),
+		Short: short, DefaultMark: native.rt.conf.Opt("general", core.KeyDefaultMark),
 	}
-	opts.LearningWindowDays = confIntValue(native.conf, "apprentissage", "fenetre_jours", core.LearningWindowDays)
-	opts.LearningCap = confIntValue(native.conf, "apprentissage", "plafond", core.LearningDefaultCap)
-	opts.LearningIntervalDays = confIntValue(native.conf, "apprentissage", "intervalle_jours", core.LearningMaintenanceIntervalDays)
-	opts.EmbeddingModel = strings.TrimSpace(native.conf.Opt("recherche", "modele"))
+	opts.LearningWindowDays = confIntValue(native.conf, core.SectionLearning, core.KeyWindowDays, core.LearningWindowDays)
+	opts.LearningCap = confIntValue(native.conf, core.SectionLearning, core.KeyCap, core.LearningDefaultCap)
+	opts.LearningIntervalDays = confIntValue(native.conf, core.SectionLearning, core.KeyIntervalDays, core.LearningMaintenanceIntervalDays)
+	opts.EmbeddingModel = strings.TrimSpace(native.conf.Opt(core.SectionSearch, core.KeyModel))
 	if opts.EmbeddingModel == "" {
 		opts.EmbeddingModel = "multilingual-e5-small"
 	}
@@ -367,8 +367,8 @@ func welcomeLearningValue(block core.LearningProactiveBlock, short bool, tr *cor
 
 func learningSignalValue(signal core.LearningSignal, tr *core.Translator) core.Value {
 	obj := core.NewOrderedObject(
-		core.Field{Key: "cle", Value: core.StringValue(signal.Key)},        //nolint:misspell // internal key, translated at the boundary
-		core.Field{Key: "famille", Value: core.StringValue(signal.Family)}, //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "cle", Value: core.StringValue(publicSignalKey(signal.Key))}, //nolint:misspell // internal key, translated at the boundary
+		core.Field{Key: "famille", Value: core.StringValue(signal.Family)},           //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "score", Value: core.IntValue(int64(signal.Score))},
 		core.Field{Key: "titre", Value: core.StringValue(signal.Title)},   //nolint:misspell // internal key, translated at the boundary
 		core.Field{Key: "raison", Value: core.StringValue(signal.Reason)}, //nolint:misspell // internal key, translated at the boundary

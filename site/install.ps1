@@ -45,14 +45,15 @@ function Resolve-VisumDbPath {
     }
     $conf = if ($env:ASSISTANT_CONF) { $env:ASSISTANT_CONF } else { Join-Path $env:APPDATA 'assistant\assistant.ini' }
     if (Test-Path -LiteralPath $conf) {
+        # [base] chemin too: the file of an installation being upgraded is not converted yet.
         $inBase = $false
         foreach ($line in (Get-Content -LiteralPath $conf -ErrorAction SilentlyContinue)) {
             $trimmed = $line.Trim()
             if ($trimmed -match '^\[(.+)\]$') {
-                $inBase = ($Matches[1].Trim() -eq 'base')
+                $inBase = ($Matches[1].Trim() -in @('database', 'base'))
                 continue
             }
-            if ($inBase -and $trimmed -match '^chemin\s*=\s*(.+)$') {
+            if ($inBase -and $trimmed -match '^(?:path|chemin)\s*=\s*(.+)$') {
                 $p = $Matches[1].Trim()
                 if ($p.StartsWith('~/') -or $p.StartsWith('~\')) {
                     return (Join-Path $env:USERPROFILE $p.Substring(2))
@@ -385,6 +386,38 @@ function Invoke-VisumInstall {
         Write-Host ''
         Write-Host "Installed $finalVer to $target."
         Write-Host ''
+
+        # Dry run only: the owner decides when the configuration file is rewritten. A 1.x binary has no such command.
+        # The socket refuses `config`, and `config migrate` every client key: run both without them.
+        $clientKey = $env:VISUM_CLIENT_KEY
+        $socket = $env:VISUM_SOCKET
+        $env:VISUM_CLIENT_KEY = $null
+        $env:VISUM_SOCKET = $null
+        $migration = ''
+        $migrationCode = 0
+        $prev = $ErrorActionPreference
+        try {
+            if ((Invoke-VisumNative -Exe $target -ExeArgs @('config', '--help')).ExitCode -eq 0) {
+                $ErrorActionPreference = 'Continue'
+                $migration = (& $target config migrate 2>&1 | ForEach-Object { "$_" } | Out-String).Trim()
+                $migrationCode = $LASTEXITCODE
+            }
+        } finally {
+            # The script runs in the user's own session: whatever happens, it keeps its key and its socket.
+            $ErrorActionPreference = $prev
+            $env:VISUM_CLIENT_KEY = $clientKey
+            $env:VISUM_SOCKET = $socket
+        }
+        if ($migrationCode -ne 0) {
+            Write-Host $migration
+            Write-Host ''
+        } elseif ($migration -match 'config migrate --write') {
+            Write-Host $migration
+            Write-Host ''
+            Write-Host 'Your configuration file uses former names, and Visum refuses it until it is converted. Run:'
+            Write-Host "  & '$target' config migrate --write"
+            return
+        }
         Write-Host 'Next: open a new terminal, then tell your AI agent:'
         Write-Host '  "Visum is installed. Run `visum welcome` and help me set it up."'
         Write-Host 'Or look around with invented data:'

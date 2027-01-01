@@ -272,7 +272,7 @@
      "help": {
       "key": "arg.agenda confirm.shown-as"
      },
-     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+     "metavar": "{free,tentative,busy,oof,workingElsewhere}"
     },
     {
      "flags": [
@@ -421,7 +421,7 @@
      "help": {
       "key": "arg.agenda create.shown-as"
      },
-     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+     "metavar": "{free,tentative,busy,oof,workingElsewhere}"
     },
     {
      "flags": [
@@ -832,7 +832,7 @@
      "help": {
       "key": "arg.agenda meeting.shown-as"
      },
-     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+     "metavar": "{free,tentative,busy,oof,workingElsewhere}"
     },
     {
      "flags": [
@@ -1000,7 +1000,7 @@
      "help": {
       "key": "arg.agenda modify.shown-as"
      },
-     "metavar": "{free,attempt,busy,oof,workingElsewhere}"
+     "metavar": "{free,tentative,busy,oof,workingElsewhere}"
     },
     {
      "flags": [
@@ -2758,6 +2758,33 @@
       "key": "arg.passes"
      },
      "metavar": "PASSES"
+    }
+   ]
+  },
+  "config": {
+   "description": {
+    "key": "grp.config"
+   },
+   "kind": "group",
+   "verbs": {
+    "migrate": {
+     "key": "cmd.config migrate"
+    }
+   }
+  },
+  "config migrate": {
+   "description": {
+    "key": "cmd.config migrate"
+   },
+   "kind": "leaf",
+   "options": [
+    {
+     "flags": [
+      "--write"
+     ],
+     "help": {
+      "key": "arg.config.write"
+     }
     }
    ]
   },
@@ -9382,7 +9409,7 @@
    "positionals": [
     {
      "help": {
-      "key": "arg.action"
+      "key": "arg.reveil entrants.action"
      },
      "name": "{enable,disable,state}",
      "required": true

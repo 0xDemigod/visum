@@ -228,11 +228,12 @@ func PreflightAlertsOutputValue(alerts []PreflightAlert) Value {
 }
 
 // The store keeps the internal names; a context that does not decode is false, and is kept as stored.
-func PreflightContextValue(raw json.RawMessage) (Value, bool) {
+func PreflightContextValue(raw json.RawMessage, channelRef string, tr *Translator) (Value, bool) {
 	value, err := decodeValue(raw)
 	if err != nil || value.Kind != ValueObject {
 		return Value{}, false
 	}
+	localizePreflightChannel(&value.Object, channelRef, tr)
 	alerts, present := value.Object.Get("alertes")
 	if !present || alerts.Kind != ValueList {
 		return value, true
@@ -250,6 +251,22 @@ func PreflightContextValue(raw json.RawMessage) (Value, bool) {
 	}
 	value.Object.Set("alertes", ListValue(items))
 	return value, true
+}
+
+func localizePreflightChannel(context *OrderedObject, ref string, tr *Translator) {
+	if ref != NewMailChannelRef {
+		return
+	}
+	channel, ok := context.Get("canal") //nolint:misspell // stored key
+	if !ok || channel.Kind != ValueObject {
+		return
+	}
+	title, ok := channel.Object.Get("titre") //nolint:misspell // stored key
+	if !ok || title.Kind != ValueString {
+		return
+	}
+	channel.Object.Set("titre", StringValue(*DisplayChannelTitle(ref, &title.Text, tr))) //nolint:misspell // stored key
+	context.Set("canal", channel)                                                        //nolint:misspell // stored key
 }
 
 func SortPreflightAlerts(alerts []PreflightAlert) []PreflightAlert {

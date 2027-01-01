@@ -1200,6 +1200,7 @@
   "msg.services_mail.never_reused": "the original email's recipients are NEVER reused; BCC only when declared with --bcc, never inherited; the draft is read back and compared before sending (any difference = nothing sent)",
   "msg.services_mail.no_id_for_found_mail": "mail #{id}: the provider returned no id for the found email (internet message id {internet_id})",
   "msg.services_mail.no_known_thread": "message #{id} has no known thread",
+  "msg.services_mail.new_mail_channel_title": "New mails (assistant)",
   "msg.services_mail.no_new_mail_channel": "no channel for new emails: `{prog} preflight open --action mail --mail-operation create` creates it",
   "msg.services_mail.no_remote_id_forward": "message #{id} has no remote identifier: it cannot be forwarded",
   "msg.services_mail.no_remote_id_reply": "message #{id} has no remote identifier: it cannot be replied to",

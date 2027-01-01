@@ -115,3 +115,62 @@ func TestMailOpenRenderValueOrderAndSplit(t *testing.T) {
 		t.Fatalf("unexpected next step: %q", next)
 	}
 }
+
+func TestDisplayChannelTitle(t *testing.T) {
+	stored := NewMailChannelTitle
+	other := "Project updates"
+	for _, tc := range []struct {
+		lang string
+		want string
+	}{
+		{"en", "New mails (assistant)"},
+		{"fr", NewMailChannelTitle},
+	} {
+		tr := mustTranslator(t, tc.lang)
+		if got := DisplayChannelTitle(NewMailChannelRef, &stored, tr); got == nil || *got != tc.want {
+			t.Errorf("%s: got %v, want %q", tc.lang, got, tc.want)
+		}
+		for _, title := range []*string{&stored, &other, nil} {
+			if got := DisplayChannelTitle("regular-channel", title, tr); got != title {
+				t.Errorf("%s: ordinary title changed", tc.lang)
+			}
+		}
+		if stored != NewMailChannelTitle {
+			t.Fatal("stored title changed")
+		}
+	}
+}
+
+func TestPreflightNewMailChannelTitle(t *testing.T) {
+	tr := mustTranslator(t, "en")
+	raw := []byte(`{"canal":{"id":12,"titre":"` + NewMailChannelTitle + `","type":"mail"}}`)
+	got, ok := PreflightContextValue(raw, NewMailChannelRef, tr)
+	if !ok {
+		t.Fatal("context did not decode")
+	}
+	want, err := decodeValue([]byte(`{"canal":{"id":12,"titre":"New mails (assistant)","type":"mail"}}`))
+	if err != nil || !got.Equal(want) {
+		t.Fatalf("context: got %+v, want %+v", got, want)
+	}
+	for _, tc := range []struct {
+		ref  string
+		lang string
+		raw  []byte
+	}{
+		{"regular-channel", "en", raw},
+		{NewMailChannelRef, "fr", raw},
+		{NewMailChannelRef, "en", []byte(`{"canal":{"id":12,"titre":null}}`)},
+		{NewMailChannelRef, "en", []byte(`{"canal":{"id":12}}`)},
+		{NewMailChannelRef, "en", []byte(`{"canal":null}`)},
+		{NewMailChannelRef, "en", []byte(`{}`)},
+	} {
+		want, err := decodeValue(tc.raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := PreflightContextValue(tc.raw, tc.ref, mustTranslator(t, tc.lang))
+		if !ok || !got.Equal(want) {
+			t.Errorf("%s %s: context changed unexpectedly: %s", tc.ref, tc.lang, tc.raw)
+		}
+	}
+}

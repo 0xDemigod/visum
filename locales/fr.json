@@ -1200,6 +1200,7 @@
   "msg.services_mail.never_reused": "les destinataires du mail d'origine ne sont JAMAIS repris ; copie cachée seulement déclarée par --bcc, jamais héritée ; le brouillon est relu et comparé avant l'envoi (écart = aucun envoi)",
   "msg.services_mail.no_id_for_found_mail": "mail #{id} : le fournisseur n'a pas rendu d'id pour le mail retrouvé (internet message id {internet_id})",
   "msg.services_mail.no_known_thread": "message #{id} sans fil connu",
+  "msg.services_mail.new_mail_channel_title": "Nouveaux mails (assistant)",
   "msg.services_mail.no_new_mail_channel": "aucun canal des nouveaux mails : `{prog} preflight open --action mail --mail-operation create` le crée",
   "msg.services_mail.no_remote_id_forward": "le message #{id} n'a pas d'identifiant distant : impossible de le transférer",
   "msg.services_mail.no_remote_id_reply": "le message #{id} n'a pas d'identifiant distant : impossible de le répondre",

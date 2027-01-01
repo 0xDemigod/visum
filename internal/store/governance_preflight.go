@@ -114,11 +114,13 @@ func (d *DB) PreflightList(ctx context.Context, opts PreflightListOptions) (Pref
 
 // Sealed targets are excluded (#695): they answer not found.
 func preflightShowSQL() string {
-	return "SELECT * FROM preflight WHERE id=? AND " + unsealedPreflightCondition("preflight")
+	return "SELECT preflight.*, (SELECT ref_externe FROM canal WHERE id=preflight.canal_id) AS channel_ref " +
+		"FROM preflight WHERE id=? AND " + unsealedPreflightCondition("preflight")
 }
 
 type PreflightShowResult struct {
 	core.PreflightSummary
+	ChannelRef      string          `json:"-"`
 	TextSHA256      *string         `json:"text_sha256"`
 	ConfirmedText   *string         `json:"confirmed_text"`
 	RenderedContext json.RawMessage `json:"rendered_context"`
@@ -174,6 +176,7 @@ func (d *DB) PreflightShow(ctx context.Context, reference string, opts Preflight
 		}
 		result = PreflightShowResult{
 			PreflightSummary: core.SummarizePreflight(rec, now, opts.Location),
+			ChannelRef:       rowString(row, "channel_ref"),
 			TextSHA256:       textPtr(row, "texte_sha256"),
 			ConfirmedText:    textPtr(row, "texte_confirme"),
 			RenderedContext:  rendered,

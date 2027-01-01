@@ -37,7 +37,7 @@ func HTMLToText(source string) string {
 	for source != "" {
 		source = reader.consume(source)
 	}
-	return reader.text.out.String()
+	return strings.TrimSpace(reader.text.out.String())
 }
 
 func (r *htmlTextReader) write(source string) {
@@ -163,6 +163,7 @@ func readHTMLTextTag(source string) (htmlTextTag, int) {
 
 func htmlTextTagEnd(source string, start int) int {
 	var quote byte
+	valueStart, unquoted := false, false
 	for i := start; i < len(source); i++ {
 		c := source[i]
 		if quote != 0 {
@@ -171,13 +172,24 @@ func htmlTextTagEnd(source string, start int) int {
 			}
 			continue
 		}
-		switch c {
-		case '\'', '"':
-			quote = c
-		case '>':
+		switch {
+		case c == '>':
 			return i
-		case '<':
+		case c == '<':
 			return -1
+		case htmlTextSpace(c):
+			unquoted = false
+		case unquoted:
+			continue
+		case valueStart:
+			valueStart = false
+			if c == '\'' || c == '"' {
+				quote = c
+			} else {
+				unquoted = true
+			}
+		case c == '=':
+			valueStart = true
 		}
 	}
 	return -1

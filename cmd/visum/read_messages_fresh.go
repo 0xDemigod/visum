@@ -37,6 +37,8 @@ func messageFreshShown(ctx context.Context, native nativeRead, brut core.SourceM
 	return messageFreshValue(shown[0], storedBody, native), warnings, nil
 }
 
+const freshIdenticalKey = "identique" //nolint:misspell // internal key, translated at the boundary
+
 func messageFreshValue(brut core.SourceMessage, storedBody string, native nativeRead) core.Value {
 	pieces := make([]core.Value, len(brut.Attachments))
 	for i, file := range brut.Attachments {
@@ -80,11 +82,29 @@ func messageFreshValue(brut core.SourceMessage, storedBody string, native native
 		fld("pieces", core.ListValue(pieces)),                                        //nolint:misspell // internal key, translated at the boundary
 		fld("images", core.ListValue(images)),                                        //nolint:misspell // internal key, translated at the boundary
 		fld("destinataires", destinataires),                                          //nolint:misspell // internal key, translated at the boundary
-		fld("identique", core.BoolValue(core.SameBody(storedBody, brut.Body))),       //nolint:misspell // internal key, translated at the boundary
-		fld("sans_texte", sansTexte),                                                 //nolint:misspell // internal key, translated at the boundary
+		fld(freshIdenticalKey, core.BoolValue(core.SameBody(storedBody, brut.Body))),
+		fld("sans_texte", sansTexte), //nolint:misspell // internal key, translated at the boundary
 	)
 	if brut.Read != nil {
 		obj.Set("source_read", core.BoolValue(*brut.Read))
 	}
 	return core.ObjectValue(obj)
+}
+
+func messageFreshDiffers(fresh *core.Value) bool {
+	if fresh == nil || fresh.Kind != core.ValueObject {
+		return false
+	}
+	identical, ok := fresh.Object.Get(freshIdenticalKey)
+	return ok && identical.Kind == core.ValueBool && !identical.Bool
+}
+
+func writeMessageShow(native nativeRead, internal string, result store.MessageShowResult, notes store.MessageNotes,
+	fresh *core.Value, warnings []string, wantJSON bool, stdout, stderr io.Writer) int {
+	if !wantJSON && messageFreshDiffers(fresh) {
+		if err := writeScreenText(stdout, native.rt.tr.T("msg.message_show.fresh_differs")+"\n"); err != nil {
+			return exitCrash
+		}
+	}
+	return succeed(native, internal, messageShowValue(result, notes, fresh, native), warnings, wantJSON, stdout, stderr)
 }

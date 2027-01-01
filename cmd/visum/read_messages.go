@@ -180,7 +180,7 @@ func messageShowVerb(native nativeRead, v *leafValues, internal string, wantJSON
 	if hidden {
 		warnings = []string{native.rt.tr.T("msg.sealed.participant_not_shown")}
 	}
-	return succeed(native, internal, messageShowValue(result, notes, frais, native), warnings, wantJSON, stdout, stderr)
+	return writeMessageShow(native, internal, result, notes, frais, warnings, wantJSON, stdout, stderr)
 }
 
 func messageSearchVerb(native nativeRead, v *leafValues, internal string, wantJSON bool, stdout, stderr io.Writer) int {

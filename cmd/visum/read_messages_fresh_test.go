@@ -1,0 +1,51 @@
+package main
+
+import (
+	"bytes"
+	"testing"
+	"time"
+
+	"github.com/human-in-command/visum/internal/core"
+	"github.com/human-in-command/visum/internal/store"
+)
+
+func TestMessageShowFreshNotice(t *testing.T) {
+	for lang, notice := range map[string]string{
+		core.LangEnglish: "The source differs from the stored message. See the fresh block below.\n",
+		core.LangFrench:  "Le message à la source diffère de la copie enregistrée. Voir le bloc fresh ci-dessous.\n",
+	} {
+		native := nativeRead{rt: runtimeConfig{tr: mustCmdTranslator(t, lang), lang: lang, loc: time.UTC}}
+		same := messageFreshValue(core.SourceMessage{Body: "one two"}, "one two", native)
+		flat := messageFreshValue(core.SourceMessage{Body: "one\ntwo"}, "one two", native)
+		different := messageFreshValue(core.SourceMessage{Body: "three"}, "one two", native)
+		for _, tc := range []struct {
+			name   string
+			fresh  *core.Value
+			json   bool
+			prefix string
+		}{
+			{"stored", nil, false, ""},
+			{"same", &same, false, ""},
+			{"flattened", &flat, false, ""},
+			{"changed", &different, false, notice},
+			{"json", &different, true, ""},
+		} {
+			t.Run(lang+"/"+tc.name, func(t *testing.T) {
+				var out, diag, base, baseDiag bytes.Buffer
+				var result store.MessageShowResult
+				var notes store.MessageNotes
+				warnings := []string{"warning"}
+				data := messageShowValue(result, notes, tc.fresh, native)
+				if succeed(native, "message show", data, warnings, tc.json, &base, &baseDiag) != exitOK {
+					t.Fatal("baseline failed")
+				}
+				if writeMessageShow(native, "message show", result, notes, tc.fresh, warnings, tc.json, &out, &diag) != exitOK {
+					t.Fatal("message show failed")
+				}
+				if out.String() != tc.prefix+base.String() || diag.String() != baseDiag.String() {
+					t.Errorf("expected prefix %q and otherwise unchanged output, got %.120q", tc.prefix, out.String())
+				}
+			})
+		}
+	}
+}

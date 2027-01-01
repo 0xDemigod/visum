@@ -61,7 +61,11 @@ func (c *Connector) ReadChat(ctx context.Context, query core.ChatQuery) ([]core.
 	if after != "" {
 		if t, parseErr := core.ParseUTC(after); parseErr == nil {
 			params.Set("oldest", strconv.FormatInt(t.Unix(), 10)+".000000")
+			params.Set("latest", c.latestBound())
 		}
+	}
+	if until, parseErr := core.ParseUTC(query.Until); parseErr == nil {
+		params.Set("latest", strconv.FormatInt(until.Unix(), 10)+".000000")
 	}
 	var reply messagesReply
 	if err := c.getJSON(ctx, conversationsHistoryMethod, params, &reply); err != nil {
@@ -143,11 +147,12 @@ func (c *Connector) resolveChannelType(ctx context.Context, channelID string) (s
 func (c *Connector) parseWithPeople(
 	ctx context.Context, raw []slackMessage, channelID, chType, ownerID string,
 ) ([]core.SourceMessage, error) {
-	people, err := c.peopleFor(ctx, senderIDs(raw)...)
+	people, err := c.peopleFor(ctx, append(senderIDs(raw), mentionedIDs(raw)...)...)
 	if err != nil {
 		return nil, err
 	}
 	return parseMessages(raw, messageScope{
+		channelName: c.channelName,
 		channelID:   channelID,
 		channelType: chType,
 		ownerID:     ownerID,

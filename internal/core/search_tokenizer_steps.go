@@ -105,6 +105,8 @@ func (t *Tokenizer) loadNormalizers(raw json.RawMessage) error {
 		}
 	case "Lowercase":
 		t.normalizers = append(t.normalizers, lowercaseStep{})
+	default:
+		return fmt.Errorf("%w: unsupported normalizer type %q", ErrInvalidTokenizer, spec.Type)
 	}
 	return nil
 }
@@ -153,9 +155,11 @@ func splitBeforeMarker(s, marker string) []string {
 	}
 	out := []string{}
 	start := 0
-	for i := len(marker); i < len(s); {
+	for i := 0; i < len(s); {
 		if strings.HasPrefix(s[i:], marker) {
-			out = append(out, s[start:i])
+			if i > start {
+				out = append(out, s[start:i])
+			}
 			start = i
 			i += len(marker)
 			continue
@@ -231,6 +235,8 @@ func (t *Tokenizer) loadPreTokenizers(raw json.RawMessage) error {
 		t.preToks = append(t.preToks, metaspaceStep{replacement: repl, addPrefixSpace: addPrefix})
 	case "BertPreTokenizer":
 		t.preToks = append(t.preToks, bertPreTokenizerStep{})
+	default:
+		return fmt.Errorf("%w: unsupported pre_tokenizer type %q", ErrInvalidTokenizer, spec.Type)
 	}
 	return nil
 }
@@ -244,7 +250,7 @@ func (t *Tokenizer) loadPostProcessor(raw json.RawMessage) error {
 		return fmt.Errorf("%w: post_processor: %w", ErrInvalidTokenizer, err)
 	}
 	if spec.Type != "TemplateProcessing" {
-		return nil
+		return fmt.Errorf("%w: unsupported post_processor type %q", ErrInvalidTokenizer, spec.Type)
 	}
 	for _, entry := range spec.Single {
 		if entry.Sequence != nil {

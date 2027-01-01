@@ -23,19 +23,6 @@ func briefCourtPtr(local *string) string {
 	return briefCourt(*local)
 }
 
-func briefDateLine(local string, tr *core.Translator) string {
-	dayName := ""
-	if at, err := time.Parse("2006-01-02", local[:min(10, len(local))]); err == nil {
-		names := strings.Fields(tr.T("msg.services_vues.days")) //nolint:misspell // internal message key
-		index := (int(at.Weekday()) + 6) % 7
-		if index < len(names) {
-			dayName = names[index]
-		}
-	}
-	return tr.T("msg.services_vues.date", //nolint:misspell // internal message key and param names
-		core.StringParam("jour", dayName), core.StringParam("le", briefCourt(local)))
-}
-
 func briefScreenSection(lines []string, name string, content []string, more *string, tr *core.Translator) []string {
 	if len(content) == 0 && more == nil {
 		return lines
@@ -125,7 +112,7 @@ func briefDayScreen(result store.BriefDayResult, native nativeRead) []string {
 	tr := native.rt.tr
 	sources := briefCollectedSources(result.LastCollected)
 	lines := []string{
-		briefDateLine(textValue(result.NowLocal), tr),
+		core.BriefDateLine(textValue(result.NowLocal), tr),
 		result.Instruction,
 		tr.T("msg.services_vues.collected", core.StringParam("sources", orDash(screenSingleLine(strings.Join(sources, ", "))))), //nolint:misspell // internal message key and param name
 	}
@@ -337,7 +324,7 @@ func briefMeetingScreen(result store.BriefMeetingResult, native nativeRead) []st
 	tr := native.rt.tr
 	event := result.Event
 	lines := []string{fmt.Sprintf("%s · %s-%s · %s", screenSingleLine(textValue(event.Subject)),
-		briefCourtPtr(event.StartLocal), briefClock(textValue(event.EndLocal)),
+		core.BriefDateLine(textValue(event.StartLocal), tr), briefClock(textValue(event.EndLocal)),
 		orDash(screenSingleLine(textValue(event.Organizer))))}
 	if event.Cancelled {
 		lines = append(lines, "! "+tr.T("msg.services_vues.cancelled")) //nolint:misspell // internal message key

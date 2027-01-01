@@ -89,7 +89,7 @@ And this is what your agent reads for "What do I have left?" (shortened; dates f
 
 ```text
 ── To settle today
-   ! invitation without an answer: Brightwater dashboard review, 12/12 09:30 (meeting 1)
+   ! invitation without an answer: Brightwater dashboard review, Saturday 12/12 09:30 (meeting 1)
 ── Open points
    Daniel Okafor · to_validate
      #42 Daniel Okafor, 11/12 06:30 : Hi Alex, could you send me a short status update on the Brightwater dashboard before Friday? Our board meets on Monday.

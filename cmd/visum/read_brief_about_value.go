@@ -283,7 +283,7 @@ func briefAboutScreenRest(lines []string, result store.AboutResult, tr *core.Tra
 			parts = append(parts, briefDecisionText(meeting.Decision.Label, meeting.Decision.Reason, meeting.Decision.Source, tr))
 		}
 		parts = append(parts, tr.M("msg.services_vues.meeting", core.IntParam("id", meeting.ID))) //nolint:misspell // internal message key and param name
-		meetings[i] = fmt.Sprintf("   %s · %s", briefCourtPtr(meeting.StartLocal), strings.Join(parts, " · "))
+		meetings[i] = fmt.Sprintf("   %s · %s", core.BriefDateLine(textValue(meeting.StartLocal), tr), strings.Join(parts, " · "))
 	}
 	lines = briefScreenSection(lines, "reunions", meetings, result.MoreMeetings, tr) //nolint:misspell // internal section name, shared with Python
 	traces := make([]string, len(result.Traces))

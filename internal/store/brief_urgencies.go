@@ -201,7 +201,6 @@ func briefLateUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *ti
 }
 
 func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, loc *time.Location, tr *core.Translator, scope *core.SpaceScope) ([]string, error) {
-	lines := []string{}
 	_, farEnd, err := core.DaysWindow(nowISO, 3650, 0, loc)
 	if err != nil {
 		return nil, err
@@ -222,6 +221,11 @@ func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, l
 		}
 		invitations = append(invitations, ev)
 	}
+	return briefInvitationLines(invitations, loc, tr), nil
+}
+
+func briefInvitationLines(invitations []core.AgendaEvent, loc *time.Location, tr *core.Translator) []string {
+	lines := []string{}
 	for _, ev := range invitations[:min(core.ViewShortList, len(invitations))] {
 		subject := "-"
 		if ev.Subject != nil && *ev.Subject != "" {
@@ -230,13 +234,13 @@ func briefInvitationUrgencies(ctx context.Context, c *sql.Conn, nowISO string, l
 		local := ""
 		if ev.StartISO != "" {
 			if parsed, perr := core.ParseUTC(ev.StartISO); perr == nil {
-				local = briefShortLocal(core.LocalISO(parsed, loc))
+				local = core.BriefDateLine(core.LocalISO(parsed, loc), tr)
 			}
 		}
 		lines = append(lines, tr.T("msg.services_vues.invitation", core.StringParam("sujet", subject), core.StringParam("le", local), core.IntParam("id", ev.ID)))
 	}
 	if len(invitations) > core.ViewShortList {
-		lines = append(lines, fmt.Sprintf("and %d more invitations without an answer", len(invitations)-core.ViewShortList))
+		lines = append(lines, tr.T("msg.services_vues.invitations", core.IntParam("n", int64(len(invitations)-core.ViewShortList))))
 	}
-	return lines, nil
+	return lines
 }

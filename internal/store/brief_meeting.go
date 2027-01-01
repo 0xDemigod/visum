@@ -295,13 +295,6 @@ func briefMore(tr *core.Translator, n int) *string {
 	return &text
 }
 
-func briefShortLocal(local string) string {
-	if len(local) < 16 {
-		return "-"
-	}
-	return local[8:10] + "/" + local[5:7] + " " + local[11:16]
-}
-
 func briefRulesFor(ctx context.Context, c *sql.Conn, moment string, targetSet core.RuleTargetSet, nowISO string, loc *time.Location, tr *core.Translator) ([]BriefRuleLine, *string, error) {
 	loaded, err := loadRulesOnConn(ctx, c)
 	if err != nil {

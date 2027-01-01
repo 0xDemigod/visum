@@ -26,69 +26,87 @@ type htmlPlainText struct {
 	cells      []htmlTextCell
 }
 
+type htmlTextReader struct {
+	text       htmlPlainText
+	inHead     bool
+	missingEnd map[string]bool
+}
+
 func HTMLToText(source string) string {
-	var text htmlPlainText
-	inHead := false
-	missingEnd := map[string]bool{}
+	reader := htmlTextReader{missingEnd: map[string]bool{}}
 	for source != "" {
-		i := strings.IndexByte(source, '<')
-		if i < 0 {
-			if !inHead {
-				text.write(source)
-			}
-			break
-		}
-		if !inHead {
-			text.write(source[:i])
-		}
-		source = source[i:]
-		if strings.HasPrefix(source, "<!--") {
-			if !missingEnd["comment"] {
-				if end := strings.Index(source[4:], "-->"); end >= 0 {
-					source = source[end+7:]
-					continue
-				}
-				missingEnd["comment"] = true
-			}
-			source = source[4:]
-			if end := strings.IndexAny(source, "<>"); end >= 0 {
-				if source[end] == '>' {
-					end++
-				}
-				source = source[end:]
-			}
-			continue
-		}
-		tag, n := readHTMLTextTag(source)
-		if n == 0 {
-			if !inHead {
-				text.write("<")
-			}
-			source = source[1:]
-			continue
-		}
-		source = source[n:]
-		switch {
-		case tag.name == "head":
-			inHead = !tag.closing
-		case tag.name == "body" && !tag.closing:
-			inHead = false
-		case !tag.closing && (tag.name == "script" || tag.name == "style" || tag.name == "title"):
-			if !missingEnd[tag.name] {
-				if rest, ok := skipHTMLTextBlock(source, tag.name); ok {
-					source = rest
-				} else {
-					missingEnd[tag.name] = true
-				}
-			}
-		case inHead && !tag.closing && (tag.name == "p" || tag.name == "div" || tag.name == "table"):
-			inHead = false
-			text.tag(tag)
-		case !inHead:
-			text.tag(tag)
-		}
+		source = reader.consume(source)
 	}
-	return text.out.String()
+	return reader.text.out.String()
+}
+
+func (r *htmlTextReader) write(source string) {
+	if !r.inHead {
+		r.text.write(source)
+	}
+}
+
+func (r *htmlTextReader) consume(source string) string {
+	i := strings.IndexByte(source, '<')
+	if i < 0 {
+		r.write(source)
+		return ""
+	}
+	r.write(source[:i])
+	source = source[i:]
+	if strings.HasPrefix(source, "<!--") {
+		return r.skipComment(source)
+	}
+	tag, n := readHTMLTextTag(source)
+	if n == 0 {
+		r.write("<")
+		return source[1:]
+	}
+	return r.consumeTag(source[n:], tag)
+}
+
+func (r *htmlTextReader) skipComment(source string) string {
+	if !r.missingEnd["comment"] {
+		if end := strings.Index(source[4:], "-->"); end >= 0 {
+			return source[end+7:]
+		}
+		r.missingEnd["comment"] = true
+	}
+	source = source[4:]
+	if end := strings.IndexAny(source, "<>"); end >= 0 {
+		if source[end] == '>' {
+			end++
+		}
+		return source[end:]
+	}
+	return source
+}
+
+func (r *htmlTextReader) skipBlock(source, name string) string {
+	if !r.missingEnd[name] {
+		if rest, ok := skipHTMLTextBlock(source, name); ok {
+			return rest
+		}
+		r.missingEnd[name] = true
+	}
+	return source
+}
+
+func (r *htmlTextReader) consumeTag(source string, tag htmlTextTag) string {
+	switch {
+	case tag.name == "head":
+		r.inHead = !tag.closing
+	case tag.name == "body" && !tag.closing:
+		r.inHead = false
+	case !tag.closing && (tag.name == "script" || tag.name == "style" || tag.name == "title"):
+		return r.skipBlock(source, tag.name)
+	case r.inHead && !tag.closing && (tag.name == "p" || tag.name == "div" || tag.name == "table"):
+		r.inHead = false
+		r.text.tag(tag)
+	case !r.inHead:
+		r.text.tag(tag)
+	}
+	return source
 }
 
 func htmlTextSpace(c byte) bool {

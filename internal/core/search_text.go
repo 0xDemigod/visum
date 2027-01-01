@@ -120,6 +120,9 @@ func UsefulSearchChars(text string) int {
 	for _, r := range text {
 		if isCJKChar(r) {
 			n += 2
+			if isVoicedKatakana(r) {
+				n += 2
+			}
 		} else if unicode.IsLetter(r) || unicode.IsNumber(r) {
 			n++
 		}
